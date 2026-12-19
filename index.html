@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Checo REC</title>
+<meta name="description" content="Agenda de contratos y grabaciones de video: calendario, tablero de videos y cobros.">
+<meta name="theme-color" content="#0E1A2B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Checo REC">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* Plan: blanco frío + azul tinta, acento naranja editable, punto rojo REC. Barra lateral + contenido; en celular, barra inferior. */
+:root{--bg:#F4F6F9;--surface:#fff;--s2:#ECEFF4;--line:#DFE3EA;--ink:#0E1A2B;--ink2:#47546A;--ink3:#7B8799;--accent:#D9480F;--rec:#E5383B;--ok:#16895F;--warn:#B77900;--bad:#CF3636;--sh:0 1px 2px rgba(14,26,43,.05),0 8px 24px rgba(14,26,43,.06);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A111C;--surface:#111A29;--s2:#182338;--line:#233048;--ink:#EBF0F8;--ink2:#A9B5C8;--ink3:#74839B;--ok:#34C48B;--warn:#E0A526;--bad:#F06666;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0A111C;--surface:#111A29;--s2:#182338;--line:#233048;--ink:#EBF0F8;--ink2:#A9B5C8;--ink3:#74839B;--ok:#34C48B;--warn:#E0A526;--bad:#F06666;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14.5px/1.45 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#hoy" aria-label="Checo REC, inicio"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">REC</span></a>
+    <nav class="nav" id="nav" aria-label="Secciones"></nav>
+    <div class="side-actions">
+      <button class="btn primary" data-action="new-video">+ Nuevo video</button>
+      <button class="btn" data-action="new-contract">+ Nuevo contrato</button>
+    </div>
+    <p class="side-note">Tus datos se guardan en este navegador. Haz un respaldo en Ajustes.</p>
+  </aside>
+  <main class="main">
+    <div class="mbar">
+      <a class="brand" href="#hoy" aria-label="Checo REC, inicio"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">REC</span></a>
+      <button class="btn primary sm" data-action="new-video">+ Video</button>
+    </div>
+    <div class="wrap" id="view"></div>
+  </main>
+  <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<noscript>Checo REC necesita JavaScript para funcionar.</noscript>
+<script src="app.js"></script>
+</body>
+</html>
