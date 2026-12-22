@@ -5,8 +5,12 @@ Agenda de contratos y grabaciones de video para marketing. HTML, CSS y JavaScrip
 - **Hoy:** grabaciones del día, próximos 7 días y alertas (choques de horario, grabaciones sin marcar, entregas cerca, videos sin fecha).
 - **Calendario:** vista mes y semana. Se arrastra una grabación a otro día (en celular, mantener presionado y arrastrar). Bandeja "Por programar".
 - **Contratos:** cliente, cantidad de videos, monto, cobros y entrega. Al crear un contrato se generan sus videos.
+- **Cobros y recibos:** cada contrato tiene su calendario de pagos (anticipo + saldo). Cada cobro genera un recibo numerado (REC-0001…) con el monto en letras, listo para imprimir, guardar como PDF o mandar por WhatsApp.
+- **Mora e interés:** si un pago se pasa de la fecha y de los días de gracia, se marca como atrasado y se calcula el interés (simple, por día). Sale en Hoy como alerta y hay un mensaje de cobro listo para WhatsApp. El interés solo se reclama si el contrato está firmado.
+- **Contrato y firma:** plantilla de contrato con cláusulas (anticipo, entrega contra pago, mora, suspensión, revisiones, cancelación). Se firma dibujando en pantalla; queda guardada una copia exacta con fecha, hora y código de integridad (SHA-256). Se imprime o se guarda como PDF desde el navegador.
 - **Videos:** tablero Guion → Por grabar → En edición → Publicado.
-- **Ajustes:** nombre, color de acento, nombres de las etapas, respaldo en archivo o texto.
+- **Gastos:** se anotan por contrato o como generales, con categoría. Muestra el resumen del mes, el gasto por categoría y la **ganancia real** (cobrado − gastos), también por contrato.
+- **Ajustes:** nombre, color de acento, tus datos y firma para contratos y recibos, condiciones por defecto (anticipo, días de gracia, interés, revisiones), nombres de las etapas, respaldo en archivo o texto.
 - Se instala como app en el celular (PWA) y funciona sin internet una vez abierta.
 
 ## Archivos
@@ -53,7 +57,7 @@ La primera vez abre con datos de ejemplo marcados como tales. El botón **Empeza
 
 ## Actualizar la versión
 
-Cuando cambies `index.html`, `styles.css` o `app.js`, sube el número de `CACHE` en `sw.js` (por ejemplo `checorec-v2`) para que los celulares ya instalados reciban la actualización.
+Cuando cambies `index.html`, `styles.css` o `app.js`, sube el número de `CACHE` en `sw.js` (por ejemplo `checorec-v4`) para que los celulares ya instalados reciban la actualización.
 
 ## Pruebas
 
@@ -63,7 +67,11 @@ playwright install chromium
 python tests/e2e.py
 ```
 
-Usa un navegador real (Chromium). Prueba contratos, cobros, arrastrar en calendario y tablero, choques de horario, respaldo y vista de celular. Para otra dirección: `$env:CHECO_URL="https://..."; python tests/e2e.py`.
+Usa un navegador real (Chromium). Prueba contratos, cobros, recibos, mora, firma, impresión a PDF, gastos, arrastrar en calendario y tablero, choques de horario, respaldo y vista de celular. Para otra dirección: `$env:CHECO_URL="https://..."; python tests/e2e.py`.
+
+## Sobre la validez legal de la firma
+
+La firma dibujada en pantalla, con nombre, C.I., fecha y hora, sirve como **prueba**, pero no es una firma digital certificada. La plantilla del contrato es orientativa: antes de usarla con clientes reales, que un abogado o notario la revise, sobre todo el interés por mora (un interés excesivo puede no ser válido). Mientras todo viva en el navegador, la firma se hace con el cliente presente (o mandando el PDF y recibiéndolo firmado). Firmar a distancia con un enlace necesita la versión con servidor.
 
 ## Siguiente paso
 
