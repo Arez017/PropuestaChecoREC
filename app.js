@@ -5,13 +5,14 @@
 /* ---------- constantes ---------- */
 const LS_KEY = 'checorec.v1';
 const COLORS = ['#2F6BEB', '#E8590C', '#0FA37F', '#C2255C', '#7048E8', '#C99700', '#0A9FBF', '#D63939'];
-const ACCENTS = [['Naranja', '#D9480F'], ['Azul', '#2F6BEB'], ['Verde', '#0B8A64'], ['Magenta', '#C2255C'], ['Violeta', '#7048E8']];
+const ACCENTS = [['Acero', '#2C4A66'], ['Naranja', '#D9480F'], ['Azul', '#2F6BEB'], ['Verde', '#0B8A64'], ['Magenta', '#C2255C'], ['Violeta', '#7048E8']];
+const DEF_PRICES = [['Reel o TikTok vertical (30 s)', 150], ['Video corto (60 s)', 250], ['Video promocional (1 a 2 min)', 450]];   // CAMBIO v4: precios de ejemplo del cotizador
 const STAGE_KEYS = ['guion', 'grabar', 'editar', 'publicado'];
 const DEF_STAGES = { guion: 'Guion', grabar: 'Por grabar', editar: 'En edición', publicado: 'Publicado' };
 // CAMBIO v3: condiciones por defecto de cada contrato (se pueden cambiar en Ajustes y en cada contrato)
 const DEF_TERMS = { advancePct: 50, graceDays: 5, lateRate: 2, suspendDays: 15, revisions: 2 };
 const METHODS = ['Efectivo', 'Transferencia', 'QR', 'Otro'];
-const ORD = ['PRIMERA', 'SEGUNDA', 'TERCERA', 'CUARTA', 'QUINTA', 'SEXTA', 'SÉPTIMA', 'OCTAVA', 'NOVENA', 'DÉCIMA', 'UNDÉCIMA', 'DUODÉCIMA'];
+const ORD = ['PRIMERA', 'SEGUNDA', 'TERCERA', 'CUARTA', 'QUINTA', 'SEXTA', 'SÉPTIMA', 'OCTAVA', 'NOVENA', 'DÉCIMA', 'DÉCIMA PRIMERA', 'DÉCIMA SEGUNDA', 'DÉCIMA TERCERA', 'DÉCIMA CUARTA', 'DÉCIMA QUINTA', 'DÉCIMA SEXTA', 'DÉCIMA SÉPTIMA', 'DÉCIMA OCTAVA', 'DÉCIMA NOVENA', 'VIGÉSIMA']; // CAMBIO v5: hasta 20 cláusulas, con el formato del abogado
 const ROUTES = [['hoy', 'Hoy'], ['calendario', 'Calendario'], ['contratos', 'Contratos'], ['videos', 'Videos'], ['gastos', 'Gastos'], ['ajustes', 'Ajustes']];
 const EXP_CATS = ['Transporte', 'Equipo', 'Música y licencias', 'Alimentación', 'Locación', 'Edición externa', 'Publicidad', 'Internet y software', 'Otros'];
 const DAY3 = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
@@ -66,7 +67,11 @@ let S = null;
 const UI = { hubId: '', hubTab: 'pagos', calMode: 'mes', cursor: todayStr(), sel: todayStr(), calContract: '', vFilter: '', cFilter: 'activo', gMonth: todayStr().slice(0, 7) + '-01', gContract: '' };
 
 function fresh() {
-  return { v: 3, demo: false, settings: { name: 'Checo', accent: ACCENTS[0][1], cur: 'Bs', stages: { ...DEF_STAGES }, fullName: '', ci: '', city: 'La Paz', sig: '', receiptNext: 1, terms: { ...DEF_TERMS } }, contracts: [], videos: [], expenses: [] };
+  return { v: 3, demo: false, settings: { name: 'Checo', accent: ACCENTS[0][1], palette: 1, theme: 'auto', prices: DEF_PRICES.map(([name, price]) => ({ name, price })), cur: 'Bs', stages: { ...DEF_STAGES }, fullName: '', ci: '', city: 'La Paz', address: '', sig: '', receiptNext: 1, terms: { ...DEF_TERMS } }, contracts: [], videos: [], expenses: [] };
+}
+function cleanPrices(a) {   // CAMBIO v4: lista de tipos de video y precios del cotizador
+  const out = (Array.isArray(a) ? a : []).filter(p => p && String(p.name || '').trim()).slice(0, 12).map(p => ({ name: String(p.name).trim().slice(0, 40), price: Math.min(1e7, Math.max(0, r2(p.price))) }));
+  return out.length ? out : DEF_PRICES.map(([name, price]) => ({ name, price }));
 }
 function normalize(raw) {
   if (!raw || typeof raw !== 'object') return null;
@@ -75,8 +80,13 @@ function normalize(raw) {
   // CAMBIO v3: datos para contratos y recibos
   st.settings.terms = cleanTerms(rs.terms, DEF_TERMS);
   st.settings.sig = safeImg(rs.sig);
+  st.settings.theme = ['auto', 'light', 'dark'].includes(rs.theme) ? rs.theme : 'auto'; // CAMBIO: tema elegido a mano
+  // CAMBIO v5: paleta acero. Una sola vez, el naranja de fábrica pasa a Acero (si Checo elige Naranja después, se respeta).
+  if (!rs.palette && (!rs.accent || rs.accent === '#D9480F')) st.settings.accent = ACCENTS[0][1];
+  st.settings.palette = 1;
+  st.settings.prices = cleanPrices(rs.prices);   // CAMBIO v4
   st.settings.receiptNext = Math.max(1, parseInt(rs.receiptNext, 10) || 1);
-  ['fullName', 'ci', 'city'].forEach(k => { st.settings[k] = String(rs[k] == null ? base.settings[k] : rs[k]).slice(0, 80); });
+  ['fullName', 'ci', 'city', 'address'].forEach(k => { st.settings[k] = String(rs[k] == null ? base.settings[k] : rs[k]).slice(0, 80); });
   st.contracts = (Array.isArray(raw.contracts) ? raw.contracts : []).filter(c => c && c.id).map(c => {
     const o = { title: '', notes: '', status: 'activo', amount: 0, paid: 0, deadline: '', total: 1, phone: '', ci: '', ...c, color: safeColor(c.color, COLORS[0]) };
     // CAMBIO v3: fecha de inicio, condiciones, cobros (con recibos) y firma
@@ -87,15 +97,37 @@ function normalize(raw) {
       : ((+c.paid || 0) > 0 ? [{ id: 'op' + c.id, date: o.startDate, amount: +c.paid, method: '', note: 'Saldo inicial', receiptNo: 0 }] : []);
     o.paid = sum(o.payments, 'amount');
     o.sign = cleanSign(c.sign);
+    ['legalName', 'rep', 'repCI', 'address'].forEach(k => { o[k] = String(o[k] == null ? '' : o[k]).slice(0, 160); });   // CAMBIO v3.1: partes del contrato
+    o.docHtml = cleanHtml(c.docHtml);
+    o.reminders = (Array.isArray(c.reminders) ? c.reminders : []).filter(r => r && /^\d{4}-\d\d-\d\d/.test(String(r.at || ''))).slice(-20).map(r => ({ at: String(r.at).slice(0, 30), level: Math.min(3, Math.max(1, parseInt(r.level, 10) || 1)) }));   // CAMBIO v4: avisos de cobro enviados
     return o;
   });
   st.videos = (Array.isArray(raw.videos) ? raw.videos : []).filter(v => v && v.id).map(v => ({
-    title: '', date: '', start: '', end: '', place: '', notes: '', ...v, stage: STAGE_KEYS.includes(v.stage) ? v.stage : 'guion'
+    title: '', date: '', start: '', end: '', place: '', notes: '', ...v, stage: STAGE_KEYS.includes(v.stage) ? v.stage : 'guion', delivery: v.delivery === 'preview' || v.delivery === 'final' ? v.delivery : 'none'   // CAMBIO v4
   }));
   st.expenses = (Array.isArray(raw.expenses) ? raw.expenses : []).filter(x => x && x.id).map(x => ({
     concept: '', cat: 'Otros', contractId: '', notes: '', ...x, amount: +x.amount || 0, date: String(x.date || todayStr())
   }));
   return st;
+}
+const HTML_OK = new Set(['P', 'H1', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'U', 'BR', 'UL', 'OL', 'LI', 'DIV', 'SPAN']);
+const HTML_DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'FORM', 'INPUT', 'BUTTON', 'SVG', 'MATH', 'IMG', 'VIDEO', 'AUDIO', 'NOSCRIPT', 'TEMPLATE', 'CANVAS', 'TEXTAREA', 'SELECT', 'BASE']);
+function cleanHtml(html) {
+  if (!html) return '';
+  const src = new DOMParser().parseFromString('<body>' + String(html).slice(0, 60000), 'text/html').body, out = document.createElement('div');
+  (function walk(from, to) {
+    from.childNodes.forEach(n => {
+      if (n.nodeType === 3) to.appendChild(document.createTextNode(n.textContent));
+      else if (n.nodeType === 1 && !HTML_DROP.has(n.tagName)) {
+        if (HTML_OK.has(n.tagName)) {
+          const e = document.createElement(n.tagName.toLowerCase()), m = /text-align:\s*(left|center|right|justify)/i.exec(n.getAttribute('style') || '');
+          if (m) e.style.textAlign = m[1].toLowerCase();
+          walk(n, e); to.appendChild(e);
+        } else walk(n, to);
+      }
+    });
+  })(src, out);
+  return out.innerHTML.trim();
 }
 const clamp = (v, lo, hi, fb) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fb; };
 function cleanTerms(t, fb) {
@@ -109,7 +141,7 @@ function cleanSign(g) {
   return {
     at: t(g.at), clientName: t(g.clientName), clientCI: t(g.clientCI), clientSig: safeImg(g.clientSig), checoName: t(g.checoName), checoCI: t(g.checoCI), checoSig: safeImg(g.checoSig),
     hash: /^[0-9a-f]{64}$/.test(g.hash || '') ? g.hash : '',
-    doc: { title: t(d.title), intro: String(d.intro || '').slice(0, 3000), client: t(d.client), dateText: t(d.dateText), clauses: d.clauses.slice(0, 30).map(k => ({ h: t(k && k.h), p: String((k && k.p) || '').slice(0, 3000) })) }
+    doc: { title: t(d.title), client: t(d.client), intro: String(d.intro || '').slice(0, 3000), clauses: d.clauses.slice(0, 30).map(k => ({ h: t(k && k.h), p: String((k && k.p) || '').slice(0, 3000) })), dateText: t(d.dateText), ...(d.html ? { html: cleanHtml(d.html) } : {}) }
   };
 }
 function load() { try { return normalize(JSON.parse(localStorage.getItem(LS_KEY) || 'null')); } catch (e) { return null; } }
@@ -167,7 +199,8 @@ function demoState() {
   ];
   st.videos = V.map((r, i) => ({
     id: 'dv' + i, demo: true, contractId: 'dc' + r[0], title: r[1], stage: r[2], date: r[3] == null ? '' : D(r[3]),
-    start: r[4] || '', end: r[5] || '', place: r[6] || '', notes: '', createdAt: i
+    start: r[4] || '', end: r[5] || '', place: r[6] || '', notes: '', createdAt: i,
+    delivery: r[2] === 'publicado' && r[0] === 1 ? 'final' : r[2] === 'publicado' && r[0] === 2 ? 'preview' : 'none'   // CAMBIO v4: ejemplos de entrega
   }));
   const X = [
     [0, 'Pasajes al local', 40, -6, 'Transporte'], [0, 'Licencia de música', 120, -6, 'Música y licencias'], [0, 'Almuerzo del equipo', 65, -3, 'Alimentación'],
@@ -219,6 +252,11 @@ function alerts() {
     const L = lateInfo(c);
     if (L.late.length) out.push({ kind: 'bad', mark: '!', html: `<b>${esc(c.client)}</b> tiene un pago atrasado de ${esc(money(L.pend))} (${L.over} días)${c.sign && L.interest > 0 ? ` · interés ${esc(money(L.interest))}` : ''}`, action: 'hub', id: c.id, btn: ['msg-collect', 'Cobrar'] });
     else if (L.grace.length) out.push({ kind: 'warn', mark: '!', html: `<b>${esc(c.client)}</b>: venció un pago de ${esc(money(sum(L.grace, 'pend')))} (en días de gracia)`, action: 'hub', id: c.id, btn: ['msg-collect', 'Recordar'] });
+  });
+  S.contracts.filter(c => c.status !== 'terminado').forEach(c => {   // CAMBIO v4: entrega protegida
+    const H = holdInfo(c);
+    if (H.debt.length) out.push({ kind: 'bad', mark: '!', html: `Entregaste ${H.debt.length} ${H.debt.length === 1 ? 'final' : 'finales'} a <b>${esc(c.client)}</b> con ${esc(money(H.pend))} sin cobrar`, action: 'delivery', id: c.id });
+    else if (H.held.length) out.push({ kind: 'warn', mark: '!', html: `<b>${esc(c.client)}</b> tiene ${H.held.length} ${H.held.length === 1 ? 'video terminado' : 'videos terminados'} y debe ${esc(money(H.pend))}: manda solo vista previa`, action: 'delivery', id: c.id });
   });
   S.videos.forEach(v => {
     if (v.stage === 'publicado' || !v.date || v.date < today) return;
@@ -393,7 +431,7 @@ function viewContratos() {
   const amount = sum(all, 'amount'), paid = sum(all, 'paid'), spent = sum(S.expenses, 'amount');
   const cnt = k => all.filter(c => c.status === k).length;
   const lateAll = all.map(c => ({ c, L: lateInfo(c) })).filter(x => x.L.late.length), lateSum = r2(lateAll.reduce((t, x) => t + x.L.pend, 0));
-  const lateBanner = lateAll.length ? `<div class="late"><b>${esc(money(lateSum))} en pagos atrasados</b> en ${lateAll.length} ${lateAll.length === 1 ? 'contrato' : 'contratos'}: ${lateAll.map(x => `<button type="button" class="lnk" data-action="hub" data-id="${x.c.id}">${esc(x.c.client)}</button>`).join(', ')}.</div>` : '';
+  const lateBanner = lateAll.length ? `<div class="late"><b>${esc(money(lateSum))} en pagos atrasados</b> en ${lateAll.length} ${lateAll.length === 1 ? 'contrato' : 'contratos'}: ${lateAll.map(x => `<button type="button" class="lnk" data-action="hub" data-id="${x.c.id}">${esc(x.c.client)}</button>`).join(', ')}.<div class="set-row" style="margin-top:8px"><button type="button" class="btn sm primary" data-action="bulk">Recordatorios de cobro</button></div></div>` : '';
   const chips = [['activo', `Activos (${cnt('activo')})`], ['pausado', `Pausados (${cnt('pausado')})`], ['terminado', `Terminados (${cnt('terminado')})`], ['todos', 'Todos']]
     .map(([k, l]) => `<button class="fchip ${f === k ? 'on' : ''}" data-action="c-filter" data-id="${k}">${l}</button>`).join('');
   const cards = list.map(c => {
@@ -410,7 +448,7 @@ function viewContratos() {
         <div class="line">${L.late.length ? `<span class="neg"><b>Atrasado ${esc(money(L.pend))}</b> · ${L.over} días</span>` : `<span>${c.sign ? 'Contrato firmado' : 'Contrato sin firmar'}</span>`}<button class="btn sm" data-action="hub" data-id="${c.id}">Cobros y contrato</button></div></div>
     </article>`;
   }).join('');
-  return `${pageHead('Contratos', 'Cada contrato lleva sus videos, su entrega y sus cobros.', '<button class="btn primary" data-action="new-contract">+ Nuevo contrato</button>')}
+  return `${pageHead('Contratos', 'Cada contrato lleva sus videos, su entrega y sus cobros.', '<button class="btn" data-action="quote">Cotizar</button><button class="btn primary" data-action="new-contract">+ Nuevo contrato</button>')}
   <div class="sumstrip"><div class="sum"><span>Contratado</span><b>${esc(money(amount))}</b></div><div class="sum"><span>Cobrado</span><b>${esc(money(paid))}</b></div><div class="sum"><span>Gastos</span><b>${esc(money(spent))}</b></div><div class="sum ${paid - spent < 0 ? 'neg' : 'pos'}"><span>Ganancia real</span><b>${esc(money(paid - spent))}</b></div><div class="sum due"><span>Por cobrar</span><b>${esc(money(Math.max(0, amount - paid)))}</b></div></div>
   ${lateBanner}<div class="filters">${chips}</div>
   ${cards ? `<div class="cgrid">${cards}</div>` : `<div class="card">${emptyMsg(all.length ? 'Nada en esta lista' : 'Aún no hay contratos', all.length ? 'Cambia el filtro para ver los demás.' : 'Agrega el primero con el botón de arriba.')}</div>`}`;
@@ -426,6 +464,7 @@ function viewVideos() {
         <div class="k-top"><span class="k-con"><i class="dot" style="--c:${conCol(v)}"></i>${esc(conName(v))}</span>${hasConflict(v) ? alertBadge : ''}</div>
         <h4>${esc(v.title)}</h4>
         <div class="k-meta">${v.date ? `<span class="mono">${fmtDay(v.date)}${v.start ? ' · ' + v.start : ''}</span>` : '<span class="muted">Sin fecha</span>'}${v.place ? `<span>${esc(v.place)}</span>` : ''}</div>
+        ${delivBadge(v)}
         ${next ? `<button class="adv" data-nodrag data-action="advance" data-id="${v.id}">Pasar a ${esc(stageLabel(next))} →</button>` : ''}</article>`).join('')}</div></section>`;
   }).join('');
   return `${pageHead('Videos', 'Arrastra cada video por su camino, del guion a publicado.', '<button class="btn primary" data-action="new-video">+ Nuevo video</button>')}
@@ -451,7 +490,7 @@ function viewGastos() {
   const days = {}; mine.forEach(x => { (days[x.date] = days[x.date] || []).push(x); });
   const dayHTML = Object.keys(days).sort().reverse().map(d => `<div class="dgroup"><h3>${cap(fmtDay(d))} <span class="muted">· ${esc(money(sum(days[d], 'amount')))}</span></h3>${days[d].map(x => xrowHTML(x)).join('')}</div>`).join('');
   const extra = `<button class="fchip ${UI.gContract === '__gen' ? 'on' : ''}" data-action="g-filter" data-id="__gen">Generales</button>`;
-  return `${pageHead('Gastos', 'Anota lo que gastas y mira cuánto te queda de cada contrato.', '<button class="btn primary" data-action="new-expense">+ Nuevo gasto</button>')}
+  return `${pageHead('Gastos', 'Anota lo que gastas y mira cuánto te queda de cada contrato.', '<button class="btn" data-action="report">Reporte del mes</button><button class="btn primary" data-action="new-expense">+ Nuevo gasto</button>')}
   <div class="sumstrip"><div class="sum"><span>Gastos de ${esc(monthLabel(key).toLowerCase())}</span><b>${esc(money(totM))}</b></div><div class="sum"><span>Gastos ${gc ? 'del contrato' : 'totales'}</span><b>${esc(money(totA))}</b></div><div class="sum ${profit < 0 ? 'neg' : 'pos'}"><span>Ganancia real${gc ? ' del contrato' : ''}</span><b>${esc(money(profit))}</b></div></div>
   <div class="cal-bar"><div class="nav-group"><button class="icon-btn" data-action="g-prev" aria-label="Mes anterior">${svg('prev', 18)}</button><button class="btn sm" data-action="g-today">Este mes</button><button class="icon-btn" data-action="g-next" aria-label="Mes siguiente">${svg('next', 18)}</button><h2 class="cal-title">${esc(monthLabel(key))}</h2></div></div>
   ${filterChips('g-filter', UI.gContract, extra)}
@@ -467,11 +506,13 @@ function viewAjustes() {
     <section class="card"><div class="ch"><h2>Perfil</h2></div><div class="fields">
       <label class="f">Tu nombre<input id="set-name" value="${esc(st.name)}" maxlength="24" autocomplete="off"></label>
       <label class="f">Moneda<select id="set-cur"><option ${st.cur === 'Bs' ? 'selected' : ''}>Bs</option><option ${st.cur === '$us' ? 'selected' : ''}>$us</option></select></label>
+      <div class="f span2">Tema<div class="set-row">${THEMES.map(([k, n]) => `<button type="button" class="btn sm" data-action="set-theme" data-t="${k}" aria-pressed="${st.theme === k}">${n}</button>`).join('')}</div></div>
       <div class="f span2">Color de acento<div class="set-row">${ACCENTS.map(([n, c]) => `<button class="sw-btn" style="--c:${c}" data-action="set-accent" data-c="${c}" aria-pressed="${st.accent === c}" aria-label="${n}" title="${n}"></button>`).join('')}</div></div></div></section>
     <section class="card"><div class="ch"><h2>Contratos y recibos</h2></div><p class="r-sub" style="margin-bottom:10px">Estos datos salen en tus contratos y recibos.</p><div class="fields">
       <label class="f">Tu nombre completo<input id="set-fullname" value="${esc(st.fullName)}" maxlength="80" autocomplete="off"></label>
       <label class="f">Tu C.I.<input id="set-ci" value="${esc(st.ci)}" maxlength="40" autocomplete="off"></label>
       <label class="f">Ciudad<input id="set-city" value="${esc(st.city)}" maxlength="40" autocomplete="off"></label>
+      <label class="f span2">Tu domicilio (sale en el contrato)<input id="set-address" value="${esc(st.address)}" maxlength="80" placeholder="Calle, zona, ciudad" autocomplete="off"></label>
       <div class="f">Tu firma<div class="sigprev">${st.sig ? `<img src="${st.sig}" alt="Tu firma">` : '<span class="r-sub">Aún no tienes firma guardada</span>'}</div>
         <div class="set-row"><button class="btn sm" data-action="my-sig">${st.sig ? 'Cambiar firma' : 'Dibujar mi firma'}</button>${st.sig ? '<button class="btn sm danger" data-action="my-sig-del">Quitar</button>' : ''}</div></div></div>
       <h3 class="h3" style="margin-top:16px">Condiciones por defecto de cada contrato nuevo</h3><div class="fields">
@@ -496,9 +537,25 @@ function viewAjustes() {
 const VIEWS = { hoy: viewHoy, calendario: viewCalendario, contratos: viewContratos, videos: viewVideos, gastos: viewGastos, ajustes: viewAjustes };
 const route = () => { const r = location.hash.slice(1); return VIEWS[r] ? r : 'hoy'; };
 
+/* CAMBIO: tema claro / oscuro elegido por el usuario (auto = el del dispositivo) */
+const THEMES = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']];
+function isDark() { const t = S && S.settings.theme; return t === 'dark' || (t !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }
+function applyTheme() {
+  const t = S ? S.settings.theme : 'auto', root = document.documentElement;
+  if (t === 'light' || t === 'dark') root.dataset.theme = t; else delete root.dataset.theme;
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', isDark() ? '#0E1A26' : '#F4F6F8');
+  $$('[data-action=toggle-theme]').forEach(b => { const d = isDark(); b.setAttribute('aria-label', d ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'); b.title = b.getAttribute('aria-label'); b.innerHTML = d ? SUN : MOON; });
+}
+const SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>';
+if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme());
+
 function render() {
   if (!S) return;
-  document.documentElement.style.setProperty('--accent', safeColor(S.settings.accent, ACCENTS[0][1]));
+  applyTheme();
+  // CAMBIO v5: con Acero el color lo pone el tema (acero en claro, metal en oscuro); con otro acento se fija ese color
+  const ac = safeColor(S.settings.accent, ACCENTS[0][1]), rs0 = document.documentElement.style;
+  if (ac.toLowerCase() === ACCENTS[0][1].toLowerCase()) { rs0.removeProperty('--accent'); rs0.removeProperty('--on-accent'); } else { rs0.setProperty('--accent', ac); rs0.setProperty('--on-accent', '#fff'); }
   const r = route(), y = window.scrollY;
   $$('[data-r]').forEach(a => { const on = a.dataset.r === r; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $$('.bn').forEach(el => { el.textContent = S.settings.name || 'Checo'; });
@@ -516,14 +573,15 @@ function openModal(html, cls = '', onOpen) {
   Object.keys(PADS).forEach(k => { delete PADS[k]; });
   if (!d.open) d.showModal();
   if (onOpen) onOpen();
-  setTimeout(() => { const a = d.querySelector('[autofocus]'); if (a) a.focus(); }, 30);
+  const first = document.activeElement;   // CAMBIO: el autoenfoque no le quita el foco a quien ya empezó a escribir en otro campo
+  setTimeout(() => { const a = d.querySelector('[autofocus]'); if (a && document.activeElement === first) a.focus(); }, 30);
 }
 function closeModal() { const d = $('#dlg'); if (d.open) d.close(); }
 const closeBtn = `<button type="button" class="icon-btn" data-action="close" aria-label="Cerrar">${svg('close', 18)}</button>`;
 
 function openContractForm(c) {
   const isNew = !c;
-  if (isNew) { const used = new Set(S.contracts.map(x => x.color)); c = { client: '', title: '', total: 4, amount: '', paid: '', deadline: '', phone: '', ci: '', startDate: todayStr(), status: 'activo', color: COLORS.find(k => !used.has(k)) || COLORS[S.contracts.length % COLORS.length], notes: '' }; }
+  if (isNew) { const used = new Set(S.contracts.map(x => x.color)); c = { client: '', title: '', total: 4, amount: '', paid: '', deadline: '', phone: '', ci: '', legalName: '', rep: '', repCI: '', address: '', startDate: todayStr(), status: 'activo', color: COLORS.find(k => !used.has(k)) || COLORS[S.contracts.length % COLORS.length], notes: '' }; }
   const vids = isNew ? [] : S.videos.filter(v => v.contractId === c.id).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   openModal(`<form id="f-contract" class="form" data-id="${isNew ? '' : c.id}">
     <div class="m-head"><h2>${isNew ? 'Nuevo contrato' : 'Editar contrato'}</h2>${closeBtn}</div>
@@ -538,6 +596,11 @@ function openContractForm(c) {
       <label class="f">Fecha de entrega<input name="deadline" type="date" value="${esc(c.deadline)}"></label>
       <label class="f">WhatsApp del cliente<input name="phone" type="tel" inputmode="tel" value="${esc(c.phone)}" placeholder="Ej. 71234567" autocomplete="off"></label>
       <label class="f">C.I. / NIT del cliente<input name="ci" value="${esc(c.ci)}" autocomplete="off"></label>
+      <details class="span2 legal" ${c.legalName || c.rep || c.address ? 'open' : ''}><summary>Datos legales para el contrato (nombre completo, representante, domicilio)</summary><div class="sub2">
+        <label class="f span2">Nombre completo o razón social<input name="legalName" value="${esc(c.legalName)}" placeholder="Como figura en su carnet o NIT" autocomplete="off"></label>
+        <label class="f">Representante (si es empresa)<input name="rep" value="${esc(c.rep)}" autocomplete="off"></label>
+        <label class="f">C.I. del representante<input name="repCI" value="${esc(c.repCI)}" autocomplete="off"></label>
+        <label class="f span2">Domicilio del cliente<input name="address" value="${esc(c.address)}" placeholder="Calle, zona, ciudad" autocomplete="off"></label></div></details>
       <fieldset class="f span2"><legend>Color</legend><div class="swatches">${COLORS.map(k => `<label class="sw" style="--c:${k}"><input type="radio" name="color" value="${k}" ${c.color === k ? 'checked' : ''} aria-label="Color ${k}"><span></span></label>`).join('')}</div></fieldset>
       <label class="f span2">Notas<textarea name="notes" rows="3">${esc(c.notes)}</textarea></label>
       ${isNew ? '<label class="check span2"><input type="checkbox" name="mk" checked> Crear los videos vacíos en la etapa “Guion”</label>' : ''}
@@ -555,7 +618,8 @@ function submitContract(form) {
     status: f.get('status'), amount: Math.max(0, +f.get('amount') || 0), paid: Math.max(0, +f.get('paid') || 0), deadline: f.get('deadline') || '',
     color: safeColor(f.get('color'), COLORS[0]), notes: String(f.get('notes')).trim(),
     // CAMBIO v3
-    phone: String(f.get('phone') || '').trim().slice(0, 30), ci: String(f.get('ci') || '').trim().slice(0, 40), startDate: f.get('startDate') || todayStr()
+    phone: String(f.get('phone') || '').trim().slice(0, 30), ci: String(f.get('ci') || '').trim().slice(0, 40), startDate: f.get('startDate') || todayStr(),
+    legalName: String(f.get('legalName') || '').trim().slice(0, 160), rep: String(f.get('rep') || '').trim().slice(0, 160), repCI: String(f.get('repCI') || '').trim().slice(0, 40), address: String(f.get('address') || '').trim().slice(0, 160)
   };
   if (!o.client) { toast('Escribe el nombre del cliente'); return; }
   if (id) { const k = cOf(id), { paid, ...rest } = o; if (k.sign) delete rest.amount; Object.assign(k, rest); }   // CAMBIO: lo cobrado solo cambia con cobros; firmado = monto fijo
@@ -592,11 +656,14 @@ function openVideoForm(v, def = {}) {
       <div class="f" style="grid-template-columns:1fr 1fr;gap:10px"><label class="f">Inicio<input name="start" type="time" value="${esc(v.start)}"></label><label class="f">Fin<input name="end" type="time" value="${esc(v.end)}"></label></div>
       <p class="hint-line span2" id="v-hint" aria-live="polite"></p>
       <label class="f span2">Lugar<input name="place" value="${esc(v.place)}" placeholder="Ej. Local del cliente" autocomplete="off"></label>
+      <label class="f span2">Entrega al cliente<select name="delivery">${Object.entries(DELIV).map(([k, l]) => `<option value="${k}" ${k === delivOf(v) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <p class="hint-line span2" id="v-hold" aria-live="polite"></p>
+      <label class="check span2" id="v-force" hidden><input type="checkbox" name="force"> Entregar el final aunque falte cobrar (excepción)</label>
       <label class="f span2">Guion o notas<textarea name="notes" rows="4">${esc(v.notes)}</textarea></label>
     </div>
     <div class="m-foot">${isNew ? '' : `<button type="button" class="btn ghost danger" data-action="del-video" data-id="${v.id}">Eliminar</button>`}<span class="grow"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>
   </form>`);
-  updateHint();
+  updateHint(); updateHold();
 }
 function updateHint() {
   const form = $('#f-video'); if (!form) return;
@@ -609,10 +676,12 @@ function updateHint() {
 }
 function submitVideo(form) {
   const f = new FormData(form), id = form.dataset.id;
-  const o = { title: String(f.get('title')).trim(), contractId: f.get('contractId'), stage: f.get('stage'), date: f.get('date') || '', start: f.get('start') || '', end: f.get('end') || '', place: String(f.get('place')).trim(), notes: String(f.get('notes')).trim() };
+  const o = { title: String(f.get('title')).trim(), contractId: f.get('contractId'), stage: f.get('stage'), date: f.get('date') || '', start: f.get('start') || '', end: f.get('end') || '', place: String(f.get('place')).trim(), notes: String(f.get('notes')).trim(), delivery: ['none', 'preview', 'final'].includes(f.get('delivery')) ? f.get('delivery') : 'none' };
   if (!o.title) { toast('Escribe un título'); return; }
   if (o.start && o.end && tm(o.end) <= tm(o.start)) { toast('La hora de fin debe ser después de la de inicio'); return; }
   if (!o.start) o.end = '';
+  { const k = id ? vOf(id) : null, c = cOf(o.contractId);   // CAMBIO v4: no entregar el final si falta cobrar (salvo excepción marcada)
+    if (o.delivery === 'final' && (!k || delivOf(k) !== 'final') && c && pendOf(c) > 0 && !f.get('force')) { toast(`${c.client} debe ${money(pendOf(c))}: deja vista previa o marca la excepción`); return; } }
   let prev = null, v;
   if (id) { v = vOf(id); prev = v.stage; Object.assign(v, o); }
   else { v = { id: uid(), createdAt: Date.now(), ...o }; if ((cOf(o.contractId) || {}).demo) v.demo = true; S.videos.push(v); }
@@ -731,27 +800,66 @@ function amountWords(n) {
 }
 
 // El contrato se arma con los datos y las condiciones; al firmar se guarda una copia exacta.
+// CAMBIO v5: estructura tomada del boceto del abogado (partes, antecedentes, objeto, alcance, plazos,
+// honorarios, obligaciones, naturaleza civil, confidencialidad, terminación, controversias, conformidad)
+// + cláusulas propias de cobro (anticipo, entrega protegida, mora, suspensión, revisiones, cancelación).
+// Un renglón = un párrafo (se separan con \n). OJO: el orden de las claves del doc no se toca (lo usa el hash).
 function buildContract(c, when) {
   const T = c.terms, S0 = S.settings, blank = '________', amt = +c.amount || 0, pct = T.advancePct, n = Math.max(1, +c.total || 1);
   const me = S0.fullName || S0.name || blank, meCI = S0.ci || blank, city = S0.city || 'La Paz', today = when || todayStr();
+  const party = c.legalName || c.client, vid = n === 1 ? 'video' : 'videos';
+  const cl = [], no = () => cl.length + 1, add = (h, ...lines) => cl.push([h, lines.filter(Boolean).join('\n')]);
   const sc = scheduleOf(c).map(i => `${i.label}: ${money(i.amount)}${i.due ? `, a más tardar el ${fmtDMY(i.due)}` : ', al momento de la entrega'}`).join('; ');
-  const cl = [];
-  cl.push(['OBJETO', `EL PRESTADOR producirá ${n} ${n === 1 ? 'video' : 'videos'} de marketing para EL CLIENTE${c.title ? `: ${c.title}` : ''}.${c.deadline ? ` Fecha de entrega prevista: ${fmtDMY(c.deadline)}.` : ''}`]);
-  cl.push(['PRECIO Y FORMA DE PAGO', amt > 0
-    ? `El precio total es de ${money(amt)} (${amountWords(amt).replace(/^Son: /, '')}). Forma de pago: ${sc}. Los pagos pueden hacerse en efectivo, transferencia o QR, y EL PRESTADOR entregará un recibo por cada pago.`
-    : `El precio total es de ${blank}, que se pagará en las fechas que las partes acuerden por escrito. EL PRESTADOR entregará un recibo por cada pago.`]);
-  if (pct > 0) cl.push(['ANTICIPO Y AGENDA', `El anticipo del ${num(pct)}% debe pagarse antes de la primera grabación. Sin anticipo no se reserva fecha de grabación.`]);
-  cl.push(['ENTREGA Y PROPIEDAD DEL MATERIAL', 'Mientras exista saldo pendiente, EL PRESTADOR entregará solo vistas previas (con marca de agua o en baja calidad). Los videos finales y la autorización para usarlos se entregan al pagar el 100% del precio. EL PRESTADOR conserva el material original hasta el pago total.']);
-  if (T.lateRate > 0) cl.push(['MORA E INTERESES', `Si EL CLIENTE no paga en la fecha acordada, tiene ${T.graceDays} ${T.graceDays === 1 ? 'día' : 'días'} de gracia. Pasado ese plazo, el saldo vencido genera un interés por mora del ${num(T.lateRate)}% mensual (interés simple, calculado por día) hasta el pago efectivo.`]);
-  if (T.suspendDays > 0) cl.push(['SUSPENSIÓN DEL TRABAJO', `Si el atraso supera ${T.suspendDays} días desde el vencimiento, EL PRESTADOR puede pausar el trabajo y no entregar material hasta que se regularice el pago. Los plazos de entrega se extienden por el mismo tiempo.`]);
-  cl.push(['REVISIONES', `El precio incluye ${T.revisions} ${T.revisions === 1 ? 'ronda' : 'rondas'} de cambios por video. Las rondas adicionales se cotizan aparte.`]);
-  cl.push(['CANCELACIÓN', 'Si EL CLIENTE cancela el contrato, el anticipo no se devuelve. El trabajo ya grabado o editado a esa fecha se cobra según el avance, y EL PRESTADOR puede retener el material hasta recibir ese pago.']);
-  cl.push(['GASTOS EXTERNOS', 'Los gastos externos acordados por escrito (locación, viáticos, publicidad pagada, licencias) corren por cuenta de EL CLIENTE.']);
-  cl.push(['FIRMA ELECTRÓNICA', 'Las partes aceptan firmar este contrato de forma electrónica, con su firma dibujada en pantalla, y reconocen como prueba la fecha y hora registradas y el código de integridad del documento.']);
+  const meTxt = `${me}, mayor de edad, hábil por derecho, con C.I. ${meCI}, con domicilio en ${S0.address || blank}, quien actúa en ejercicio libre e independiente de su actividad`;
+  const clTxt = c.rep
+    ? `${party}${c.ci ? `, con NIT/C.I. ${c.ci}` : ''}, representada en este acto por ${c.rep}, mayor de edad, hábil por derecho, con C.I. ${c.repCI || blank}, acreditando su personería mediante ${blank}, con domicilio en ${c.address || blank}`
+    : `${party}, mayor de edad, hábil por derecho, con C.I./NIT ${c.ci || blank}, con domicilio en ${c.address || blank}`;
+  add('DE LAS PARTES INTERVINIENTES', 'Intervienen en la celebración de este contrato:',
+    `1. Por una parte, y en calidad de EL PRESTADOR, ${meTxt}.`,
+    `2. Por otra parte, y en calidad de EL CLIENTE, ${clTxt}.`);
+  add('ANTECEDENTES', '2.1. EL PRESTADOR se dedica a la producción de videos y contenido audiovisual para marketing.',
+    `2.2. EL CLIENTE requiere contratar la producción de ${n} ${vid}${c.title ? `: ${c.title}` : ''}.`);
+  add('OBJETO DEL CONTRATO', `Por el presente contrato, EL CLIENTE contrata los servicios independientes de EL PRESTADOR para que produzca ${n} ${vid} de marketing${c.title ? `: ${c.title}` : ''}, sin subordinación ni dependencia laboral.`);
+  add('ALCANCE DE LOS SERVICIOS', `El precio pactado cubre exclusivamente la producción (grabación, edición y entrega) de ${n} ${vid}, con las rondas de cambios de la cláusula de REVISIONES.`,
+    '4.1. Trabajos adicionales: cualquier requerimiento fuera de este alcance (videos o grabaciones extra, cambios de guion después de aprobado, nuevos formatos) se acordará antes y por escrito, con su alcance, plazo y precio.',
+    '4.2. Gastos externos: los gastos acordados por escrito (locación, viáticos, publicidad pagada, licencias) corren por cuenta de EL CLIENTE.');
+  add('PLAZOS Y CRONOGRAMA',
+    pct > 0 ? `${no()}.1. Anticipo y agenda: el anticipo del ${num(pct)}% debe pagarse antes de la primera grabación. Sin anticipo no se reserva fecha de grabación.` : '',
+    `${no()}.${pct > 0 ? 2 : 1}. Entrega: ${c.deadline ? `la fecha de entrega prevista es el ${fmtDMY(c.deadline)}` : 'la fecha de entrega se fijará por escrito entre las partes'}.`,
+    `${no()}.${pct > 0 ? 3 : 2}. Corrimiento de plazos: si EL CLIENTE entrega tarde el material, los accesos, las aprobaciones o el anticipo, los plazos de EL PRESTADOR se corren automáticamente por la misma cantidad de días de retraso.`);
+  add('PLAZO DE VIGENCIA', `Este contrato rige desde ${c.startDate ? `el ${fmtDMY(c.startDate)}` : 'su firma'} hasta la entrega de los videos finales y el pago total del precio. Cualquier ampliación o nueva producción se acuerda por escrito entre ambas partes.`);
+  add('PRECIO Y FORMA DE PAGO', amt > 0
+    ? `${no()}.1. Monto: por la producción íntegra de los servicios de este contrato, EL CLIENTE pagará a EL PRESTADOR un precio total de ${money(amt)} (${amountWords(amt).replace(/^Son: /, '')}).`
+    : `${no()}.1. Monto: el precio total es de ${blank}.`,
+    amt > 0
+      ? `${no()}.2. Modalidad y oportunidad de pago: ${sc}. Los pagos pueden hacerse en efectivo, transferencia o QR, y EL PRESTADOR entregará un recibo por cada pago.`
+      : `${no()}.2. Modalidad y oportunidad de pago: se pagará en las fechas que las partes acuerden por escrito. EL PRESTADOR entregará un recibo por cada pago.`);
+  add('ENTREGA DE LOS VIDEOS Y PROPIEDAD DEL MATERIAL', 'Mientras exista saldo pendiente, EL PRESTADOR entregará solo vistas previas (con marca de agua o en baja calidad). Los videos finales y la autorización para usarlos se entregan al pagar el 100% del precio, y recién entonces quedan en propiedad y libre disponibilidad de EL CLIENTE. EL PRESTADOR conserva el material original hasta el pago total.');
+  if (T.lateRate > 0) add('MORA E INTERESES', `Si EL CLIENTE no paga en la fecha acordada, tiene ${T.graceDays} ${T.graceDays === 1 ? 'día' : 'días'} de gracia. Pasado ese plazo, el saldo vencido genera un interés por mora del ${num(T.lateRate)}% mensual (interés simple, calculado por día) hasta el pago efectivo.`);
+  if (T.suspendDays > 0) add('SUSPENSIÓN DEL TRABAJO', `Si el atraso supera ${T.suspendDays} días desde el vencimiento, EL PRESTADOR puede pausar el trabajo y no entregar material hasta que se regularice el pago. Los plazos de entrega se extienden por el mismo tiempo.`);
+  add('REVISIONES', `El precio incluye ${T.revisions} ${T.revisions === 1 ? 'ronda' : 'rondas'} de cambios por video. Las rondas adicionales se cotizan aparte.`);
+  add('OBLIGACIONES DE LAS PARTES', 'Para la adecuada ejecución del servicio:',
+    'EL PRESTADOR se obliga a producir los videos con calidad profesional y a entregarlos en los plazos pactados.',
+    'EL CLIENTE se obliga a:',
+    'a) Entregar a tiempo los textos, guiones, logos, accesos y demás información necesaria para producir los videos.',
+    'b) Facilitar la locación, los permisos y las personas que deban participar en las grabaciones.',
+    'c) Designar un contacto único para coordinar y aprobar los avances.',
+    'd) Responder las aprobaciones y pagar los montos en la forma y plazos establecidos.',
+    'e) Responder por los derechos de los logos, marcas, música e imágenes de terceros que entregue para los videos.');
+  add('NATURALEZA CIVIL Y COMERCIAL (AUSENCIA DE RELACIÓN LABORAL)', 'Las partes dejan expresa constancia de que este contrato es de naturaleza estrictamente civil y comercial (prestación de servicios independientes de producción audiovisual), por lo que no existe ni existirá relación laboral, subordinación jurídica, dependencia económica ni sujeción a horario fijo bajo la Ley General del Trabajo.',
+    'En consecuencia, EL CLIENTE queda exento del pago de sueldos, aguinaldos, indemnizaciones, vacaciones y aportes a la seguridad social respecto de EL PRESTADOR.');
+  add('NO EXCLUSIVIDAD', 'EL PRESTADOR conserva plena libertad para prestar servicios a terceros, siempre que no genere un conflicto de intereses directo con EL CLIENTE ni comprometa el cumplimiento de los plazos pactados.');
+  add('CONFIDENCIALIDAD', 'Cada parte guardará reserva sobre la información comercial de la otra a la que acceda por este contrato (precios, estrategias, clientes, material sin publicar). Esta obligación rige durante el contrato y por dos (2) años después de su terminación, cualquiera sea la causa.');
+  add('CANCELACIÓN, TERMINACIÓN Y RESOLUCIÓN',
+    `${no()}.1. Cancelación por EL CLIENTE: si EL CLIENTE cancela el contrato, lo notificará por escrito; el anticipo no se devuelve, el trabajo ya grabado o editado a esa fecha se cobra según el avance, y EL PRESTADOR puede retener el material hasta recibir ese pago.`,
+    `${no()}.2. Resolución por incumplimiento: el incumplimiento grave y reiterado de las obligaciones esenciales por cualquiera de las partes faculta a la parte cumplidora a exigir la resolución del contrato, previa intimación escrita de subsanación en un plazo de diez (10) días hábiles.`);
+  add('SOLUCIÓN DE CONTROVERSIAS Y DOMICILIO', `Toda controversia derivada de la interpretación, ejecución o terminación de este contrato se resolverá primero por trato directo y conciliación entre las partes, dentro de los quince (15) días siguientes a la notificación de la controversia. Si no hay acuerdo, las partes se someten a los Juzgados Públicos en materia Civil y Comercial de la ciudad de ${city}, y señalan como domicilios legales los indicados en la cláusula PRIMERA.`);
+  add('FIRMA ELECTRÓNICA', 'Las partes aceptan firmar este contrato de forma electrónica, con su firma dibujada en pantalla, y reconocen como prueba la fecha y hora registradas y el código de integridad del documento. Si lo desean, podrán además certificar sus firmas ante autoridad competente.');
+  add('CONFORMIDAD Y ACEPTACIÓN', 'En señal de plena conformidad con todas y cada una de las cláusulas que anteceden, las partes suscriben este contrato sin que medie presión alguna, bajo un mismo tenor y para un solo efecto.');
   return {
-    title: 'CONTRATO DE PRESTACIÓN DE SERVICIOS DE PRODUCCIÓN AUDIOVISUAL', client: c.client,
-    intro: `En ${city}, a ${longDate(today)}, entre ${me}, con C.I. ${meCI}, en adelante EL PRESTADOR, y ${c.client}, con C.I./NIT ${c.ci || blank}, en adelante EL CLIENTE, se acuerda lo siguiente:`,
-    clauses: cl.map((k, i) => ({ h: `${ORD[i]} · ${k[0]}`, p: k[1] })), dateText: `${city}, ${longDate(today)}`
+    title: 'CONTRATO PRIVADO DE PRESTACIÓN DE SERVICIOS DE PRODUCCIÓN AUDIOVISUAL', client: party,
+    intro: `Conste por el presente documento privado de PRESTACIÓN DE SERVICIOS DE PRODUCCIÓN AUDIOVISUAL DE NATURALEZA CIVIL Y COMERCIAL, celebrado en ${city}, a ${longDate(today)}, que conforme a los Arts. 450, 519, 732 y siguientes del Código Civil Boliviano y disposiciones conexas del Código de Comercio tiene fuerza de ley entre las partes, suscrito al tenor de las siguientes cláusulas:`,
+    clauses: cl.map((k, i) => ({ h: `${ORD[i]}: ${k[0]}`, p: k[1] })), dateText: `${city}, ${longDate(today)}`
   };
 }
 
@@ -790,14 +898,31 @@ function sigBlock(doc, sg) {
   const who = sg ? sg.clientName : doc.client, mine = sg ? sg.checoName : signerOf();
   return `<div class="sigs">${box(sg && sg.checoSig, mine, sg ? sg.checoCI : S.settings.ci, 'EL PRESTADOR')}${box(sg && sg.clientSig, who, sg ? sg.clientCI : '', `EL CLIENTE${sg && doc.client && sg.clientName !== doc.client ? ' · ' + esc(doc.client) : ''}`)}</div>`;
 }
+// Si Checo editó el texto a mano, ese texto manda; si no, se arma solo con los datos.
+function currentDoc(c) {
+  const d = buildContract(c);
+  return c.docHtml ? { title: d.title, client: d.client, intro: '', clauses: [], dateText: d.dateText, html: cleanHtml(c.docHtml) } : d;
+}
+const paras = t => String(t || '').split('\n').map(x => `<p>${esc(x)}</p>`).join(''); // CAMBIO v5: un renglón = un párrafo
+const docToHtml = d => `<h1>${esc(d.title)}</h1><p>${esc(d.intro)}</p>${d.clauses.map(k => `<h3>${esc(k.h)}</h3>${paras(k.p)}`).join('')}`;
+const docBodyHTML = doc => doc.html ? cleanHtml(doc.html) : `<h1>${esc(doc.title)}</h1><p>${esc(doc.intro)}</p>${doc.clauses.map(k => `<h3>${esc(k.h)}</h3>${paras(k.p)}`).join('')}`;
+function openDocEditor(c) {
+  const tb = (cmd, label, val, title) => `<button type="button" class="btn sm" data-action="ed-cmd" data-cmd="${cmd}"${val ? ` data-val="${val}"` : ''} title="${title}" aria-label="${title}">${label}</button>`;
+  openModal(`<div class="form docdlg">
+    <div class="m-head noprint"><h2>Editar contrato</h2>${closeBtn}</div>
+    <div class="edtool noprint" role="toolbar" aria-label="Formato del texto">${tb('bold', '<b>N</b>', '', 'Negrita')}${tb('italic', '<i>K</i>', '', 'Cursiva')}${tb('underline', '<u>S</u>', '', 'Subrayado')}<i class="vsep"></i>${tb('formatBlock', 'Título', 'h3', 'Convertir en título')}${tb('formatBlock', 'Texto', 'p', 'Texto normal')}<i class="vsep"></i>${tb('insertUnorderedList', '• Lista', '', 'Lista con viñetas')}${tb('insertOrderedList', '1. Lista', '', 'Lista numerada')}<i class="vsep"></i>${tb('justifyLeft', 'Izq.', '', 'Alinear a la izquierda')}${tb('justifyCenter', 'Centro', '', 'Centrar')}${tb('justifyFull', 'Justif.', '', 'Justificar')}<i class="vsep"></i>${tb('undo', '↶', '', 'Deshacer')}${tb('redo', '↷', '', 'Rehacer')}</div>
+    <div class="docscroll"><article class="paper"><div id="ced" class="ced" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Texto del contrato">${c.docHtml ? cleanHtml(c.docHtml) : docToHtml(buildContract(c))}</div></article></div>
+    <p class="hint-line noprint" style="padding:8px 22px 0">Escribe directo sobre el contrato. La fecha y las firmas se agregan solas al final. Los cálculos de mora usan las condiciones del contrato, no este texto.</p>
+    <div class="m-foot noprint"><button type="button" class="btn ghost danger" data-action="ed-reset" data-id="${c.id}">Volver a la plantilla</button><span class="grow"></span><button type="button" class="btn ghost" data-action="view-contract" data-id="${c.id}">Cancelar</button><button type="button" class="btn primary" data-action="ed-save" data-id="${c.id}">Guardar texto</button></div>
+  </div>`, 'wide', () => { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* sin soporte */ } });
+}
 function openContractDoc(c) {
-  const sg = c.sign, doc = sg ? sg.doc : buildContract(c);
+  const sg = c.sign, doc = sg ? sg.doc : currentDoc(c);
   openModal(`<div class="form docdlg">
     <div class="m-head noprint"><h2>${sg ? 'Contrato firmado' : 'Vista previa del contrato'}</h2>${closeBtn}</div>
-    <div class="docscroll"><article class="paper">${sg ? '' : '<p class="draft">BORRADOR · SIN FIRMAR</p>'}<h1>${esc(doc.title)}</h1><p>${esc(doc.intro)}</p>
-      ${doc.clauses.map(k => `<h3>${esc(k.h)}</h3><p>${esc(k.p)}</p>`).join('')}<p class="dt">${esc(doc.dateText)}</p>${sigBlock(doc, sg)}
+    <div class="docscroll"><article class="paper">${sg ? '' : '<p class="draft">BORRADOR · SIN FIRMAR</p>'}${docBodyHTML(doc)}<p class="dt">${esc(doc.dateText)}</p>${sigBlock(doc, sg)}
       ${sg ? `<p class="fine">Firmado electrónicamente el ${esc(fmtTS(sg.at))}. Código de integridad (SHA-256): ${esc(sg.hash)}</p>` : ''}</article></div>
-    <div class="m-foot noprint"><button type="button" class="btn ghost" data-action="hub" data-id="${c.id}" data-tab="contrato">Volver</button><span class="grow"></span>${sg ? '' : `<button type="button" class="btn" data-action="sign-contract" data-id="${c.id}">Firmar</button>`}<button type="button" class="btn primary" data-action="print">Imprimir o guardar PDF</button></div>
+    <div class="m-foot noprint"><button type="button" class="btn ghost" data-action="hub" data-id="${c.id}" data-tab="contrato">Volver</button><span class="grow"></span>${sg ? `<button type="button" class="btn" data-action="verify" data-id="${c.id}">Verificar integridad</button>` : `<button type="button" class="btn" data-action="edit-doc" data-id="${c.id}">Editar texto</button><button type="button" class="btn" data-action="sign-contract" data-id="${c.id}">Firmar</button>`}<button type="button" class="btn primary" data-action="print">Imprimir o guardar PDF</button></div>
   </div>`, 'wide');
 }
 function paidAfter(c, p) { const i = c.payments.indexOf(p); return r2(sum(c.payments.slice(0, i + 1), 'amount')); }
@@ -806,7 +931,7 @@ function openReceipt(c, p) {
   openModal(`<div class="form docdlg">
     <div class="m-head noprint"><h2>Recibo ${esc(recNo(p.receiptNo))}</h2>${closeBtn}</div>
     <div class="docscroll"><article class="paper receipt"><div class="rhead"><div><h1>RECIBO</h1><p class="rno">${esc(recNo(p.receiptNo))}</p></div><div class="rbig">${esc(money(p.amount))}</div></div>
-      <dl><dt>Fecha</dt><dd>${esc(fmtDMY(p.date))}</dd><dt>Recibí de</dt><dd>${esc(c.client)}${c.ci ? ` · C.I./NIT ${esc(c.ci)}` : ''}</dd><dt>La suma de</dt><dd>${esc(amountWords(p.amount))}</dd>
+      <dl><dt>Fecha</dt><dd>${esc(fmtDMY(p.date))}</dd><dt>Recibí de</dt><dd>${esc(c.legalName || c.client)}${c.ci ? ` · C.I./NIT ${esc(c.ci)}` : ''}</dd><dt>La suma de</dt><dd>${esc(amountWords(p.amount))}</dd>
       <dt>Por concepto de</dt><dd>${esc(concept)}</dd><dt>Forma de pago</dt><dd>${esc(p.method || '—')}</dd><dt>Saldo pendiente</dt><dd>${esc(money(left))}</dd></dl>
       <div class="sigs one"><div class="sig"><div class="sigimg">${S.settings.sig ? `<img src="${S.settings.sig}" alt="Firma">` : ''}</div><div class="sigline"></div><b>${esc(signerOf() || '________________')}</b><span>C.I. ${esc(S.settings.ci || '__________')}</span><span>Recibí conforme</span></div></div></article></div>
     <div class="m-foot noprint"><button type="button" class="btn ghost" data-action="hub" data-id="${c.id}" data-tab="pagos">Volver</button><span class="grow"></span><button type="button" class="btn" data-action="msg-receipt" data-contract="${c.id}" data-id="${p.id}">Enviar por WhatsApp</button><button type="button" class="btn primary" data-action="print">Imprimir o guardar PDF</button></div>
@@ -822,20 +947,21 @@ function openHub(c, tab) {
     const late = L.late.length ? `<div class="late"><b>Pago atrasado: ${esc(money(L.pend))}</b> · ${L.over} días desde el vencimiento.<br>${signed
       ? `Interés por mora hasta hoy: <b>${esc(money(L.interest))}</b> (${num(T.lateRate)}% mensual). Total a reclamar: <b>${esc(money(r2(L.pend + L.interest)))}</b>.`
       : `El interés por mora (${num(T.lateRate)}% mensual, ${esc(money(L.interest))} hasta hoy) solo se puede exigir si está en un contrato firmado. <button type="button" class="lnk" data-action="hub-tab" data-id="contrato">Ir a firmar</button>`}
-      <div class="set-row" style="margin-top:10px"><button type="button" class="btn sm primary" data-action="msg-collect" data-id="${c.id}">Mensaje de cobro</button></div></div>` : '';
+      <div class="set-row" style="margin-top:10px"><button type="button" class="btn sm primary" data-action="msg-collect" data-id="${c.id}">Mensaje de cobro (${esc(LEVEL_TXT[reminderLevel(c) || 1].toLowerCase())})</button></div>${lastReminder(c) ? `<span class="r-sub">Último aviso ${esc(agoTxt(lastReminder(c).ago))} (${esc(LEVEL_TXT[lastReminder(c).level])}).</span>` : ''}</div>` : '';
     const pays = c.payments.slice().sort((a, b) => b.date.localeCompare(a.date)).map(p => `<div class="srow"><div><b>${esc(money(p.amount))}</b><span class="r-sub">${esc(fmtDMY(p.date))}${p.method ? ' · ' + esc(p.method) : ''}${p.note ? ' · ' + esc(p.note) : ''}</span></div>
       <button type="button" class="btn sm" data-action="${p.receiptNo ? 'view-receipt' : 'issue-receipt'}" data-contract="${c.id}" data-id="${p.id}">${p.receiptNo ? esc(recNo(p.receiptNo)) : 'Emitir recibo'}</button>
       <button type="button" class="icon-btn" data-action="del-payment" data-contract="${c.id}" data-id="${p.id}" aria-label="Eliminar cobro">${svg('close', 16)}</button></div>`).join('') || '<p class="hint-line">Aún no hay cobros registrados.</p>';
     body = `<div class="hubsum"><div class="sum"><span>Contratado</span><b>${esc(money(c.amount))}</b></div><div class="sum"><span>Cobrado</span><b>${esc(money(c.paid))}</b></div><div class="sum ${pend > 0 ? 'due' : 'pos'}"><span>Falta</span><b>${esc(money(pend))}</b></div></div>
-      ${late}<h3 class="h3">Calendario de pagos</h3>${sched}<div class="vl-head" style="margin:14px 0 4px"><h3 class="h3" style="margin:0">Cobros registrados</h3><button type="button" class="btn sm primary" data-action="pay" data-id="${c.id}">+ Registrar cobro</button></div>${pays}`;
+      ${late}${deliveryBox(c)}<h3 class="h3">Calendario de pagos</h3>${sched}<div class="vl-head" style="margin:14px 0 4px"><h3 class="h3" style="margin:0">Cobros registrados</h3><button type="button" class="btn sm primary" data-action="pay" data-id="${c.id}">+ Registrar cobro</button></div>${pays}`;
   } else {
     body = `${signed
       ? `<div class="signed"><b>Contrato firmado</b> el ${esc(fmtTS(c.sign.at))} por ${esc(c.sign.clientName)} y ${esc(c.sign.checoName)}.<br><span class="r-sub">Código de integridad: ${esc(shortHash(c.sign.hash))}</span></div>`
       : '<div class="unsigned"><b>Sin firmar.</b> Mientras no esté firmado, los intereses y el resto de las condiciones no están pactados con el cliente.</div>'}
       <h3 class="h3">Condiciones ${signed ? '(las del contrato firmado)' : ''}</h3>
       <ul class="terms"><li>Anticipo: <b>${num(T.advancePct)}%</b> antes de grabar</li><li>Días de gracia: <b>${T.graceDays}</b></li><li>Interés por mora: <b>${num(T.lateRate)}% mensual</b></li><li>Pausa del trabajo tras <b>${T.suspendDays}</b> días de atraso</li><li>Revisiones incluidas: <b>${T.revisions}</b></li><li>Videos finales: <b>al pagar el 100%</b></li></ul>
+      ${!signed && c.docHtml ? '<p class="hint-line" style="color:var(--warn)">El texto del contrato está editado a mano: ya no se actualiza solo con los datos.</p>' : ''}
       <div class="set-row"><button type="button" class="btn primary sm" data-action="view-contract" data-id="${c.id}">${signed ? 'Ver contrato firmado' : 'Ver y firmar contrato'}</button>
-      ${signed ? `<button type="button" class="btn sm danger" data-action="unsign" data-id="${c.id}">Quitar firmas</button>` : `<button type="button" class="btn sm" data-action="edit-terms" data-id="${c.id}">Cambiar condiciones</button>`}</div>
+      ${signed ? `<button type="button" class="btn sm danger" data-action="unsign" data-id="${c.id}">Quitar firmas</button>` : `<button type="button" class="btn sm" data-action="edit-doc" data-id="${c.id}">Editar texto</button><button type="button" class="btn sm" data-action="edit-terms" data-id="${c.id}">Cambiar condiciones</button>`}</div>
       <p class="hint-line" style="margin-top:12px">Plantilla orientativa. Antes de usarla con clientes reales, que un abogado o notario la revise (sobre todo el interés por mora).</p>`;
   }
   openModal(`<div class="form hub"><div class="m-head"><div><h2>${esc(c.client)}</h2><p class="r-sub">${esc(c.title || 'Sin descripción')}</p></div>${closeBtn}</div>${tabs}<div class="hubbody">${body}</div>
@@ -851,14 +977,14 @@ function openTermsForm(c) {
 function submitTerms(form) {
   const c = cOf(form.dataset.id); if (!c || c.sign) return;
   const f = new FormData(form), o = {}; ['advancePct', 'graceDays', 'lateRate', 'suspendDays', 'revisions'].forEach(k => { o[k] = f.get(k); });
-  c.terms = cleanTerms(o, c.terms); save(); render(); openHub(c, 'contrato'); toast('Condiciones guardadas');
+  c.terms = cleanTerms(o, c.terms); save(); render(); openHub(c, 'contrato'); toast(c.docHtml ? 'Condiciones guardadas. Ojo: el texto editado a mano no cambia solo.' : 'Condiciones guardadas');
 }
 function openSignForm(c) {
   const S0 = S.settings;
   openModal(`<form id="f-sign" class="form" data-id="${c.id}"><div class="m-head"><h2>Firmar contrato</h2>${closeBtn}</div>
     <div class="fields"><p class="span2 hint-line">Revisen el contrato juntos. Al firmar se guarda tal como se ve, con fecha y hora.</p>
-      <label class="f">Nombre del cliente (quien firma)<input name="cname" required value="${esc(c.client)}" autocomplete="off"></label>
-      <label class="f">C.I. / NIT del cliente<input name="cci" required value="${esc(c.ci)}" autocomplete="off"></label>
+      <label class="f">Nombre completo de quien firma por el cliente<input name="cname" required value="${esc(c.rep || c.legalName || c.client)}" autocomplete="off"></label>
+      <label class="f">C.I. de quien firma<input name="cci" required value="${esc(c.rep ? c.repCI : c.ci)}" autocomplete="off"></label>
       <div class="f span2">Firma del cliente<canvas class="pad" data-pad="client" aria-label="Espacio para la firma del cliente"></canvas><button type="button" class="adv" data-action="pad-clear" data-id="client">Borrar y firmar de nuevo</button></div>
       <label class="f">Tu nombre completo<input name="mname" required value="${esc(S0.fullName || '')}" autocomplete="off"></label>
       <label class="f">Tu C.I.<input name="mci" required value="${esc(S0.ci || '')}" autocomplete="off"></label>
@@ -873,8 +999,8 @@ function submitSign(form) {
   if (!pc || !pc.drawn) { toast('Falta la firma del cliente'); return; }
   if (!S0.sig && (!pm || !pm.drawn)) { toast('Falta tu firma'); return; }
   S0.fullName = mname; S0.ci = mci; if (!S0.sig && pm) S0.sig = safeImg(pm.data());
-  c.ci = cci;
-  const doc = buildContract(c), at = new Date().toISOString();
+  if (c.rep || cname !== (c.legalName || c.client)) { c.rep = cname; c.repCI = cci; } else c.ci = cci;   // CAMBIO v3.1: si firma otra persona, queda como representante
+  const doc = currentDoc(c), at = new Date().toISOString();
   const sg = { at, clientName: cname, clientCI: cci, clientSig: safeImg(pc.data()), checoName: mname, checoCI: mci, checoSig: S0.sig, doc };
   sg.hash = sha256(JSON.stringify([doc, cname, cci, mname, mci, at]));
   c.sign = sg; closeModal(); commit(); toast('Contrato firmado'); openContractDoc(c);
@@ -891,25 +1017,220 @@ function submitMySig() {
 
 /* ---- mensajes (WhatsApp) ---- */
 const waPhone = p => { let d = String(p || '').replace(/\D/g, ''); if (/^[67]\d{7}$/.test(d)) d = '591' + d; return d; };
-function collectMsg(c) {
-  const L = lateInfo(c), pend = Math.max(0, (+c.amount || 0) - (+c.paid || 0));
-  let t = `Hola ${c.client}, te escribo por el contrato «${c.title || 'de videos'}».\n\nPagos registrados: ${money(c.paid)} de ${money(c.amount)}.`;
-  if (L.late.length) {
-    t += `\nTienes un pago vencido de ${money(L.pend)} (venció el ${fmtDMY(L.late[0].due)}, hace ${L.over} días).`;
-    if (c.sign && L.interest > 0) t += `\nSegún el contrato firmado, el interés por mora (${num(c.terms.lateRate)}% mensual) es de ${money(L.interest)} hasta hoy, por lo que el total es ${money(r2(L.pend + L.interest))}.`;
-  } else if (pend > 0) t += `\nEl saldo pendiente es ${money(pend)}.`;
-  return t + '\n\nMientras exista saldo pendiente solo puedo compartir vistas previas; los videos finales se entregan al completar el pago. ¿Me confirmas para cuándo realizarás el pago? Gracias.';
-}
 function receiptMsg(c, p) {
   const left = Math.max(0, r2((+c.amount || 0) - paidAfter(c, p)));
   return `Hola ${c.client}, te envío el recibo ${recNo(p.receiptNo)} por ${money(p.amount)} del contrato «${c.title || 'de videos'}» (${fmtDMY(p.date)}).\n${left > 0 ? `Saldo pendiente: ${money(left)}.` : 'Con este pago el contrato queda pagado completo.'}\n¡Gracias!`;
 }
-function openMsg(title, text, phone, back) {
+function openMsg(title, text, phone, back, ctx) {
+  UI.msgCtx = ctx || null;   // CAMBIO v4: al enviar un cobro se anota el aviso
   openModal(`<div class="form"><div class="m-head"><h2>${esc(title)}</h2>${closeBtn}</div>
     <div class="fields"><label class="f span2">Mensaje (puedes editarlo)<textarea id="msg-text" rows="9">${esc(text)}</textarea></label>
     <p class="span2 hint-line">${phone ? '' : 'Este cliente no tiene teléfono guardado: WhatsApp te pedirá elegir el contacto. '}Si el botón no abre WhatsApp, copia el mensaje y pégalo en el chat.</p></div>
-    <div class="m-foot"><button type="button" class="btn ghost" data-action="hub" data-id="${back}" data-tab="pagos">Volver</button><span class="grow"></span><button type="button" class="btn" data-action="copy-msg">Copiar</button><button type="button" class="btn primary" data-action="wa-open" data-phone="${esc(phone || '')}">Abrir WhatsApp</button></div></div>`);
+    <div class="m-foot">${back === '__bulk' ? '<button type="button" class="btn ghost" data-action="bulk">Volver</button>' : `<button type="button" class="btn ghost" data-action="hub" data-id="${back}" data-tab="pagos">Volver</button>`}<span class="grow"></span><button type="button" class="btn" data-action="copy-msg">Copiar</button><button type="button" class="btn primary" data-action="wa-open" data-phone="${esc(phone || '')}">Abrir WhatsApp</button></div></div>`);
 }
+
+/* ---------- v4: cobranza por niveles, entrega protegida, cotizador y reporte mensual ---------- */
+const DAYMS = 864e5;
+const pendOf = c => Math.max(0, r2((+c.amount || 0) - (+c.paid || 0)));
+const daysSince = iso => Math.max(0, Math.floor((Date.now() - new Date(iso)) / DAYMS));
+const agoTxt = n => n === 0 ? 'hoy' : n === 1 ? 'hace 1 día' : `hace ${n} días`;
+const copyText = t => {
+  try { return navigator.clipboard.writeText(t).then(() => toast('Copiado'), () => toast('No se pudo copiar: selecciónalo y cópialo a mano')); } catch (e) { toast('No se pudo copiar: selecciónalo y cópialo a mano'); }
+};
+
+/* ----- cobranza: el tono sube con los días de atraso (1 amable, 2 firme, 3 formal) ----- */
+const LEVEL_TXT = ['', 'Amable', 'Firme', 'Formal'];
+function reminderLevel(c) {
+  const L = lateInfo(c);
+  if (!L.late.length) return L.grace.length ? 1 : 0;
+  return L.over <= 7 ? 1 : L.over <= 15 ? 2 : 3;
+}
+function bulkRows() {
+  return S.contracts.filter(c => c.status !== 'terminado').map(c => ({ c, L: lateInfo(c), lv: reminderLevel(c) })).filter(x => x.lv > 0).sort((a, b) => b.L.over - a.L.over);
+}
+function noteReminder() {
+  const x = UI.msgCtx; if (!x) return; UI.msgCtx = null;
+  const c = cOf(x.cid); if (!c) return;
+  c.reminders = (c.reminders || []).concat({ at: new Date().toISOString(), level: x.level }).slice(-20);
+  commit();
+}
+function lastReminder(c) { const r = (c.reminders || []).slice(-1)[0]; return r ? { ...r, ago: daysSince(r.at) } : null; }
+function openBulk() {
+  const rows = bulkRows(), tot = r2(rows.reduce((t, x) => t + (x.L.late.length ? x.L.pend : sum(x.L.grace, 'pend')), 0));
+  const list = rows.map(({ c, L, lv }) => {
+    const last = lastReminder(c), recent = last && last.ago < 3, amt = L.late.length ? L.pend : sum(L.grace, 'pend');
+    return `<div class="srow bulk"><div><b>${esc(c.client)}</b><span class="r-sub">${esc(money(amt))} · ${L.late.length ? `${L.over} días de atraso` : 'en días de gracia'} · ${last ? `último aviso ${agoTxt(last.ago)} (${LEVEL_TXT[last.level]})` : 'sin avisos todavía'}</span></div>
+      <span class="pill ${lv === 1 ? 'warn' : 'bad'}">${LEVEL_TXT[lv]}</span>
+      <button type="button" class="btn sm ${recent ? '' : 'primary'}" data-action="msg-collect" data-id="${c.id}" data-bulk="1">${recent ? 'Avisar de nuevo' : 'Preparar aviso'}</button></div>`;
+  }).join('');
+  openModal(`<div class="form hub"><div class="m-head"><div><h2>Recordatorios de cobro</h2><p class="r-sub">${rows.length ? `${rows.length} ${rows.length === 1 ? 'cliente' : 'clientes'} · ${esc(money(tot))} por cobrar` : 'Todo al día'}</p></div>${closeBtn}</div>
+    <div class="hubbody">${rows.length ? `<p class="hint-line">El tono sube solo según los días de atraso: amable hasta 7, firme hasta 15 y formal después. Siempre puedes editar el mensaje antes de enviarlo.</p>${list}` : '<div class="empty"><b>Nadie tiene pagos vencidos</b>Cuando algún cliente se atrase, aparecerá aquí.</div>'}</div>
+    <div class="m-foot"><span class="grow"></span><button type="button" class="btn" data-action="close">Cerrar</button></div></div>`, 'wide');
+}
+function collectMsg(c) {
+  const L = lateInfo(c), pend = pendOf(c), lv = reminderLevel(c) || 1, T = c.terms;
+  let t = `${lv === 3 ? 'Estimado/a' : 'Hola'} ${c.client}, te escribo por el contrato «${c.title || 'de videos'}».\n\nPagos registrados: ${money(c.paid)} de ${money(c.amount)}.`;
+  if (L.late.length) {
+    t += `\nTienes un pago vencido de ${money(L.pend)} (venció el ${fmtDMY(L.late[0].due)}, hace ${L.over} días).`;
+    if (c.sign && L.interest > 0) t += `\nSegún el contrato firmado, el interés por mora (${num(T.lateRate)}% mensual) es de ${money(L.interest)} hasta hoy, por lo que el total es ${money(r2(L.pend + L.interest))}.`;
+  } else if (pend > 0) t += `\nEl saldo pendiente es ${money(pend)}.`;
+  const hold = 'Mientras exista saldo pendiente solo puedo compartir vistas previas; los videos finales se entregan al completar el pago.';
+  if (lv === 1) t += `\n\n${hold} ¿Me confirmas para cuándo realizarás el pago? Gracias.`;
+  else if (lv === 2) t += `\n\nPara no detener la producción necesito que regularices este pago esta semana. ${hold} Por favor confírmame la fecha exacta de pago.`;
+  else {
+    t += `\n\nEl atraso ya es de ${L.over} días. `;
+    t += c.sign ? `Conforme al contrato firmado, si el atraso supera ${T.suspendDays} días el trabajo queda en pausa y no se entregan videos finales hasta regularizar el pago.` : 'Si no se regulariza, tendré que pausar la producción y no podré entregar los videos finales.';
+    t += ' Te pido pagar en las próximas 48 horas o escribirme hoy con una fecha de pago concreta. Quedo atento.';
+  }
+  return t;
+}
+
+/* ----- entrega protegida: vista previa vs. final entregado ----- */
+const DELIV = { none: 'Sin enviar', preview: 'Vista previa', final: 'Final entregado' };
+const delivOf = v => (v.delivery === 'preview' || v.delivery === 'final') ? v.delivery : 'none';
+function holdInfo(c) {
+  const vids = S.videos.filter(v => v.contractId === c.id), pend = pendOf(c), n = { none: 0, preview: 0, final: 0 };
+  vids.forEach(v => { n[delivOf(v)]++; });
+  return { pend, n, total: vids.length, vids, held: pend > 0 ? vids.filter(v => v.stage === 'publicado' && delivOf(v) === 'none') : [], debt: pend > 0 ? vids.filter(v => delivOf(v) === 'final') : [] };
+}
+function delivBadge(v) {
+  const c = cOf(v.contractId), d = delivOf(v), pend = c ? pendOf(c) : 0;
+  if (d === 'final') return pend > 0 ? '<span class="dl bad">Final entregado con deuda</span>' : '<span class="dl ok">Entregado</span>';
+  if (d === 'preview') return '<span class="dl">Vista previa enviada</span>';
+  if (v.stage === 'publicado') return pend > 0 ? '<span class="dl warn">Retenido: falta cobrar</span>' : '<span class="dl ok">Listo para entregar</span>';
+  return '';
+}
+function deliveryBox(c) {
+  const H = holdInfo(c); if (!H.total) return '';
+  return `<div class="dbox ${H.pend > 0 ? 'hold' : ''}"><div><b>Entrega de videos</b><span class="r-sub">${H.n.final} finales entregados · ${H.n.preview} con vista previa · ${H.n.none} sin enviar. ${H.pend > 0 ? `Finales retenidos hasta cobrar ${esc(money(H.pend))}.` : 'Sin saldo pendiente: puedes entregar los finales.'}</span></div><button type="button" class="btn sm" data-action="delivery" data-id="${c.id}">Gestionar</button></div>`;
+}
+function openDelivery(c, keep) {
+  if (!keep) UI.force = false;
+  const H = holdInfo(c);
+  const vids = H.vids.slice().sort((a, b) => STAGE_KEYS.indexOf(b.stage) - STAGE_KEYS.indexOf(a.stage) || a.title.localeCompare(b.title));
+  const rows = vids.map(v => { const d = delivOf(v); return `<div class="srow drow"><div><b>${esc(v.title)}</b><span class="r-sub">${esc(stageLabel(v.stage))}</span></div><div class="seg">${['none', 'preview', 'final'].map(k => `<button type="button" class="fchip ${d === k ? 'on' : ''}" data-action="set-deliv" data-id="${v.id}" data-d="${k}" aria-pressed="${d === k}">${DELIV[k]}</button>`).join('')}</div></div>`; }).join('') || '<p class="hint-line">Este contrato aún no tiene videos.</p>';
+  const box = H.pend > 0
+    ? `<div class="late"><b>Falta cobrar ${esc(money(H.pend))}.</b> Mientras haya saldo pendiente solo se entrega vista previa (cláusula de entrega del contrato).<label class="check" style="margin-top:8px"><input type="checkbox" id="deliv-force" ${UI.force ? 'checked' : ''}> Entregar el final igual (excepción)</label></div>`
+    : '<div class="signed"><b>Sin saldo pendiente.</b> Puedes entregar los videos finales.</div>';
+  openModal(`<div class="form hub"><div class="m-head"><div><h2>Entrega · ${esc(c.client)}</h2><p class="r-sub">${esc(c.title || 'Sin descripción')}</p></div>${closeBtn}</div>
+    <div class="hubbody">${box}<h3 class="h3">Videos</h3>${rows}</div>
+    <div class="m-foot"><button type="button" class="btn ghost" data-action="hub" data-id="${c.id}" data-tab="pagos">Volver</button><span class="grow"></span><button type="button" class="btn" data-action="close">Cerrar</button></div></div>`, 'wide');
+}
+function setDeliv(v, d) {
+  const c = cOf(v.contractId);
+  if (d === 'final' && delivOf(v) !== 'final' && c && pendOf(c) > 0 && !UI.force) { toast(`Falta cobrar ${money(pendOf(c))}: por ahora solo vista previa`); return false; }
+  v.delivery = d; commit(); return true;
+}
+function updateHold() {
+  const form = $('#f-video'); if (!form) return;
+  const f = new FormData(form), c = cOf(f.get('contractId')), pend = c ? pendOf(c) : 0, risk = f.get('delivery') === 'final' && pend > 0;
+  const h = $('#v-hold'), fx = $('#v-force');
+  h.textContent = risk ? `Ojo: ${c.client} aún debe ${money(pend)}. Con saldo pendiente solo se entrega vista previa.` : '';
+  h.className = 'hint-line span2' + (risk ? ' bad' : '');
+  fx.hidden = !risk; if (!risk) fx.querySelector('input').checked = false;
+}
+
+/* ----- cotizador ----- */
+const qRowHTML = (l = {}) => `<div class="qrow"><input name="qn" value="${esc(l.name || '')}" placeholder="Tipo de video" maxlength="40" autocomplete="off" aria-label="Tipo de video"><label class="qf"><span>Cant.</span><input name="qq" type="number" min="0" max="99" step="1" inputmode="numeric" value="${l.qty == null ? 0 : l.qty}" aria-label="Cantidad"></label><label class="qf"><span>Precio c/u</span><input name="qp" type="number" min="0" step="any" inputmode="decimal" value="${l.price == null ? '' : l.price}" aria-label="Precio de cada uno"></label><button type="button" class="icon-btn" data-action="q-del" aria-label="Quitar fila">${svg('close', 16)}</button></div>`;
+function quoteRead(form) {
+  const rows = [...form.querySelectorAll('.qrow')];
+  const lines = rows.map(r => ({ name: r.querySelector('[name=qn]').value.trim().slice(0, 40), qty: Math.min(99, Math.max(0, parseInt(r.querySelector('[name=qq]').value, 10) || 0)), price: Math.max(0, +r.querySelector('[name=qp]').value || 0) }));
+  const g = k => form.elements[k] ? form.elements[k].value : '';
+  return { lines, extra: Math.max(0, +g('extra') || 0), disc: Math.min(50, Math.max(0, +g('disc') || 0)), adv: Math.min(100, Math.max(0, +g('adv') || 0)) };
+}
+function quoteCalc(q) {
+  const sub = r2(q.lines.reduce((t, l) => t + l.qty * l.price, 0)), disc = r2(sub * q.disc / 100), total = r2(sub - disc + q.extra), adv = r2(total * q.adv / 100);
+  return { sub, disc, total, adv, rest: r2(total - adv), videos: q.lines.reduce((t, l) => t + l.qty, 0) };
+}
+function quoteRefresh() {
+  const form = $('#f-quote'); if (!form) return;
+  const q = quoteRead(form), K = quoteCalc(q);
+  $('#q-tot').innerHTML = `Total <b>${esc(money(K.total))}</b>`;   // CAMBIO: el total siempre a la vista, aunque el formulario haga scroll
+  $('#q-sum').innerHTML = `<div class="qs"><span>Subtotal</span><b>${esc(money(K.sub))}</b></div>${K.disc ? `<div class="qs"><span>Descuento ${num(q.disc)}%</span><b>− ${esc(money(K.disc))}</b></div>` : ''}${q.extra ? `<div class="qs"><span>Costos extra</span><b>${esc(money(q.extra))}</b></div>` : ''}
+    <div class="qs tot"><span>Total · ${K.videos} ${K.videos === 1 ? 'video' : 'videos'}</span><b>${esc(money(K.total))}</b></div><div class="qs"><span>Anticipo ${num(q.adv)}%</span><b>${esc(money(K.adv))}</b></div><div class="qs"><span>Saldo contra entrega</span><b>${esc(money(K.rest))}</b></div>`;
+}
+function quoteText(form) {
+  const q = quoteRead(form), K = quoteCalc(q), client = String(form.elements.client.value || '').trim();
+  const ls = q.lines.filter(l => l.qty > 0).map(l => `• ${l.qty} × ${l.name || 'Video'} — ${money(l.qty * l.price)}${l.qty > 1 ? ` (${money(l.price)} c/u)` : ''}`);
+  let t = `Cotización${client ? ' para ' + client : ''}\n\n${ls.join('\n') || '• (sin videos)'}`;
+  if (K.disc) t += `\nDescuento ${num(q.disc)}%: − ${money(K.disc)}`;
+  if (q.extra) t += `\nCostos extra: ${money(q.extra)}`;
+  t += `\n\nTOTAL: ${money(K.total)}\nAnticipo (${num(q.adv)}%) para reservar la fecha de grabación: ${money(K.adv)}\nSaldo contra entrega: ${money(K.rest)}`;
+  return t;
+}
+function openQuote() {
+  const T = S.settings.terms, rows = S.settings.prices.map((p, i) => ({ name: p.name, qty: i === 0 ? 1 : 0, price: p.price }));
+  openModal(`<form id="f-quote" class="form"><div class="m-head"><h2>Cotizar</h2>${closeBtn}</div>
+    <div class="fields">
+      <label class="f span2">Cliente<input name="client" required maxlength="60" autocomplete="off" autofocus></label>
+      <label class="f span2">Trabajo (opcional)<input name="title" maxlength="120" placeholder="Si lo dejas vacío se arma solo con los videos" autocomplete="off"></label>
+      <div class="f span2">Videos<div class="qhead"><span>Tipo</span><span>Cant.</span><span>Precio c/u</span><span></span></div><div id="q-rows">${rows.map(qRowHTML).join('')}</div><div><button type="button" class="btn sm" data-action="q-add">+ Agregar tipo</button></div></div>
+      <label class="f">Costos extra (${esc(S.settings.cur)})<input name="extra" type="number" min="0" step="any" inputmode="decimal" value="0"></label>
+      <label class="f">Descuento (%)<input name="disc" type="number" min="0" max="50" step="any" inputmode="decimal" value="0"></label>
+      <label class="f">Anticipo (%)<input name="adv" type="number" min="0" max="100" step="1" inputmode="numeric" value="${esc(T.advancePct)}"></label>
+      <label class="f">Fecha de entrega<input name="deadline" type="date"></label>
+      <label class="f span2">WhatsApp del cliente<input name="phone" type="tel" inputmode="tel" placeholder="Ej. 71234567" autocomplete="off"></label>
+      <div class="span2 qsum" id="q-sum" aria-live="polite"></div>
+      <p class="span2 hint-line">Los precios de arriba son de ejemplo: cámbialos por los tuyos.</p>
+      <label class="check span2"><input type="checkbox" name="saveprices" checked> Guardar estos tipos y precios para la próxima cotización</label>
+    </div>
+    <div class="m-foot"><button type="button" class="btn ghost" data-action="close">Cancelar</button><span class="grow qtot" id="q-tot" aria-live="polite"></span><button type="button" class="btn" data-action="q-copy">Copiar cotización</button><button class="btn primary" type="submit">Crear contrato</button></div></form>`);
+  quoteRefresh();
+}
+function submitQuote(form) {
+  const f = new FormData(form), q = quoteRead(form), K = quoteCalc(q), client = String(f.get('client') || '').trim();
+  const lines = q.lines.filter(l => l.qty > 0).map(l => ({ ...l, name: l.name || 'Video' }));
+  if (!client) { toast('Escribe el nombre del cliente'); return; }
+  if (!lines.length) { toast('Pon al menos un video en la cotización'); return; }
+  if (K.total <= 0) { toast('El total es cero: revisa los precios'); return; }
+  if (S.demo) dropDemo();
+  const used = new Set(S.contracts.map(x => x.color));
+  const title = (String(f.get('title') || '').trim() || lines.map(l => `${l.qty} ${l.name}`).join(' + ')).slice(0, 120);
+  const c = {
+    id: uid(), createdAt: Date.now(), client, title, total: Math.max(1, K.videos), status: 'activo', amount: K.total, paid: 0, deadline: f.get('deadline') || '',
+    color: COLORS.find(k => !used.has(k)) || COLORS[S.contracts.length % COLORS.length], notes: quoteText(form), phone: String(f.get('phone') || '').trim().slice(0, 30), ci: '', startDate: todayStr(),
+    legalName: '', rep: '', repCI: '', address: '', docHtml: '', terms: { ...S.settings.terms, advancePct: q.adv }, payments: [], sign: null, reminders: []
+  };
+  S.contracts.push(c);
+  let n = 0;
+  lines.forEach(l => { for (let j = 1; j <= l.qty; j++) { n++; S.videos.push({ id: uid(), createdAt: Date.now() + n, contractId: c.id, title: l.qty > 1 ? `${l.name} ${j}` : l.name, stage: 'guion', date: '', start: '', end: '', place: '', notes: '', delivery: 'none' }); } });
+  if (f.get('saveprices')) { const p = cleanPrices(q.lines.filter(l => l.name).map(l => ({ name: l.name, price: l.price }))); if (p.length) S.settings.prices = p; }
+  closeModal(); commit(); toast('Contrato creado desde la cotización'); openHub(c, 'contrato');
+}
+
+/* ----- reporte mensual ----- */
+function reportData(key) {
+  const inM = d => String(d || '').slice(0, 7) === key;
+  const rows = S.contracts.map(c => {
+    const cob = r2(sum(c.payments.filter(p => inM(p.date)), 'amount')), gas = r2(sum(S.expenses.filter(x => x.contractId === c.id && inM(x.date)), 'amount'));
+    return { c, cob, gas, gan: r2(cob - gas), pend: c.status === 'terminado' ? 0 : pendOf(c) };
+  }).filter(r => r.cob || r.gas || r.pend);
+  const gen = r2(sum(S.expenses.filter(x => inM(x.date) && !cOf(x.contractId)), 'amount'));
+  const cob = r2(rows.reduce((t, r) => t + r.cob, 0)), gas = r2(rows.reduce((t, r) => t + r.gas, 0) + gen);
+  const cats = {}; S.expenses.filter(x => inM(x.date)).forEach(x => { const k = x.cat || 'Otros'; cats[k] = r2((cats[k] || 0) + (+x.amount || 0)); });
+  const vids = S.videos.filter(v => inM(v.date)), late = S.contracts.map(c => lateInfo(c)).filter(L => L.late.length);
+  return {
+    rows, gen, cob, gas, gan: r2(cob - gas), pend: r2(rows.reduce((t, r) => t + r.pend, 0)), cats: Object.entries(cats).sort((a, b) => b[1] - a[1]),
+    recibos: S.contracts.reduce((t, c) => t + c.payments.filter(p => p.receiptNo && inM(p.date)).length, 0), grab: vids.length, hechas: vids.filter(v => v.stage === 'editar' || v.stage === 'publicado').length,
+    late: late.length, lateSum: r2(late.reduce((t, L) => t + L.pend, 0))
+  };
+}
+function openReport() {
+  const key = UI.gMonth.slice(0, 7), R = reportData(key), who = S.settings.fullName || S.settings.name;
+  const tr = R.rows.map(r => `<tr><td>${esc(r.c.client)}</td><td class="n">${esc(money(r.cob))}</td><td class="n">${esc(money(r.gas))}</td><td class="n ${r.gan < 0 ? 'neg' : ''}">${esc(money(r.gan))}</td><td class="n">${esc(money(r.pend))}</td></tr>`).join('')
+    + (R.gen ? `<tr><td>Gastos generales</td><td class="n">—</td><td class="n">${esc(money(R.gen))}</td><td class="n neg">${esc(money(-R.gen))}</td><td class="n">—</td></tr>` : '');
+  const cr = R.cats.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(money(v))}</td></tr>`).join('');
+  openModal(`<div class="form docdlg"><div class="m-head noprint"><h2>Reporte del mes</h2>${closeBtn}</div>
+    <div class="tabsel noprint"><div class="nav-group"><button type="button" class="icon-btn" data-action="r-prev" aria-label="Mes anterior">${svg('prev', 18)}</button><b class="rmonth">${esc(monthLabel(key))}</b><button type="button" class="icon-btn" data-action="r-next" aria-label="Mes siguiente">${svg('next', 18)}</button></div></div>
+    <div class="docscroll"><article class="paper rep"><h1>REPORTE MENSUAL · ${esc(monthLabel(key).toUpperCase())}</h1><p class="rsub">${esc(who)} · generado el ${esc(fmtDMY(todayStr()))}</p>
+      <div class="rkpi"><div><span>Cobrado</span><b>${esc(money(R.cob))}</b></div><div><span>Gastos</span><b>${esc(money(R.gas))}</b></div><div><span>Ganancia real</span><b class="${R.gan < 0 ? 'neg' : ''}">${esc(money(R.gan))}</b></div><div><span>Falta cobrar hoy</span><b>${esc(money(R.pend))}</b></div></div>
+      <h3>POR CONTRATO</h3>${tr ? `<table class="rtab"><thead><tr><th>Cliente</th><th class="n">Cobrado</th><th class="n">Gastos</th><th class="n">Ganancia</th><th class="n">Falta cobrar</th></tr></thead><tbody>${tr}</tbody></table>` : '<p>Sin movimientos este mes.</p>'}
+      <h3>GASTOS POR CATEGORÍA</h3>${cr ? `<table class="rtab"><tbody>${cr}</tbody></table>` : '<p>Sin gastos este mes.</p>'}
+      <h3>ACTIVIDAD</h3><p>Grabaciones agendadas: <b>${R.grab}</b> (${R.hechas} ya grabadas). Recibos emitidos: <b>${R.recibos}</b>.${R.late ? ` Pagos atrasados hoy: <b>${R.late}</b> ${R.late === 1 ? 'cliente' : 'clientes'} por ${esc(money(R.lateSum))}.` : ' No hay pagos atrasados hoy.'}</p>
+      <p class="fine">Cobrado = pagos con fecha de este mes. «Falta cobrar» y los atrasos son los saldos de hoy, no los del mes.</p></article></div>
+    <div class="m-foot noprint"><span class="grow"></span><button type="button" class="btn" data-action="close">Cerrar</button><button type="button" class="btn primary" data-action="print">Imprimir o guardar PDF</button></div></div>`, 'wide');
+}
+function rStep(n) { const [y, m] = UI.gMonth.split('-').map(Number); UI.gMonth = ds(new Date(y, m - 1 + n, 1)); render(); openReport(); }
 
 /* ---- cobros ---- */
 function openPayForm(c) {
@@ -994,14 +1315,37 @@ const A = {
   'view-receipt': el => { const c = cOf(el.dataset.contract), p = c && c.payments.find(x => x.id === el.dataset.id); if (p) openReceipt(c, p); },
   'issue-receipt': el => { const c = cOf(el.dataset.contract), p = c && c.payments.find(x => x.id === el.dataset.id); if (p) { p.receiptNo = S.settings.receiptNext++; save(); render(); openReceipt(c, p); } },
   'del-payment': el => { const cid = el.dataset.contract, id = el.dataset.id; closeModal(); withUndo('Cobro eliminado', () => { const c = cOf(cid); if (c) { c.payments = c.payments.filter(p => p.id !== id); syncPaid(c); } }); },
-  'msg-collect': el => { const c = cOf(el.dataset.id); if (c) openMsg('Mensaje de cobro', collectMsg(c), c.phone, c.id); },
+  'msg-collect': el => { const c = cOf(el.dataset.id); if (c) openMsg(`Mensaje de cobro (${LEVEL_TXT[reminderLevel(c) || 1].toLowerCase()})`, collectMsg(c), c.phone, el.dataset.bulk ? '__bulk' : c.id, { cid: c.id, level: reminderLevel(c) || 1 }); },
+  bulk: () => openBulk(),
+  quote: () => openQuote(),
+  'q-add': () => { $('#q-rows').insertAdjacentHTML('beforeend', qRowHTML({ qty: 0 })); const r = $$('#q-rows .qrow'); r[r.length - 1].querySelector('input').focus(); quoteRefresh(); },
+  'q-del': el => { const rows = $$('#q-rows .qrow'); if (rows.length > 1) { el.closest('.qrow').remove(); quoteRefresh(); } else toast('Deja al menos un tipo de video'); },
+  'q-copy': () => { const f = $('#f-quote'); if (f) copyText(quoteText(f)); },
+  delivery: el => { const c = cOf(el.dataset.id); if (c) openDelivery(c); },
+  'set-deliv': el => { const v = vOf(el.dataset.id); if (!v) return; if (setDeliv(v, el.dataset.d)) { const c = cOf(v.contractId); if (c) openDelivery(c, true); } },
+  report: () => openReport(),
+  'r-prev': () => rStep(-1), 'r-next': () => rStep(1),
   'msg-receipt': el => { const c = cOf(el.dataset.contract), p = c && c.payments.find(x => x.id === el.dataset.id); if (p) openMsg('Recibo por WhatsApp', receiptMsg(c, p), c.phone, c.id); },
   'copy-msg': () => {
+    noteReminder();
     const ta = $('#msg-text'); ta.focus(); ta.select();
     try { navigator.clipboard.writeText(ta.value).then(() => toast('Mensaje copiado'), () => toast('Selecciónalo y cópialo con el teclado')); } catch (e) { toast('Selecciónalo y cópialo con el teclado'); }
   },
-  'wa-open': el => { window.open(`https://wa.me/${waPhone(el.dataset.phone)}?text=${encodeURIComponent($('#msg-text').value)}`, '_blank', 'noopener'); toast('Abriendo WhatsApp…'); },
+  'wa-open': el => { noteReminder(); window.open(`https://wa.me/${waPhone(el.dataset.phone)}?text=${encodeURIComponent($('#msg-text').value)}`, '_blank', 'noopener'); toast('Abriendo WhatsApp…'); },
   'edit-terms': el => { const c = cOf(el.dataset.id); if (c && !c.sign) openTermsForm(c); },
+  'edit-doc': el => { const c = cOf(el.dataset.id); if (c && !c.sign) openDocEditor(c); },
+  'ed-cmd': el => { const ed = $('#ced'); if (!ed) return; ed.focus(); const v = el.dataset.val; document.execCommand(el.dataset.cmd, false, v && el.dataset.cmd === 'formatBlock' ? `<${v}>` : (v || null)); },
+  'ed-save': el => {
+    const c = cOf(el.dataset.id), ed = $('#ced'); if (!c || c.sign || !ed) return;
+    const h = cleanHtml(ed.innerHTML);
+    if (!h.replace(/<[^>]*>/g, '').trim()) { toast('El contrato no puede quedar vacío'); return; }
+    c.docHtml = h; save(); render(); openContractDoc(c); toast('Texto del contrato guardado');
+  },
+  'ed-reset': el => { const id = el.dataset.id; closeModal(); withUndo('Se volvió a la plantilla del contrato', () => { const c = cOf(id); if (c && !c.sign) c.docHtml = ''; }); },
+  verify: el => {
+    const c = cOf(el.dataset.id), g = c && c.sign; if (!g) return;
+    toast(sha256(JSON.stringify([g.doc, g.clientName, g.clientCI, g.checoName, g.checoCI, g.at])) === g.hash ? 'Íntegro: el contrato no cambió desde la firma' : 'Atención: el contenido no coincide con el código de la firma');
+  },
   'view-contract': el => { const c = cOf(el.dataset.id); if (c) openContractDoc(c); },
   'sign-contract': el => { const c = cOf(el.dataset.id); if (c && !c.sign) openSignForm(c); },
   unsign: el => { const id = el.dataset.id; closeModal(); withUndo('Firmas quitadas. El contrato volvió a borrador.', () => { const c = cOf(id); if (c) c.sign = null; }); },
@@ -1023,6 +1367,8 @@ const A = {
   'clear-demo': () => withUndo('Ejemplos borrados. Todo listo para tus contratos.', dropDemo),
   'load-demo': () => { S = demoState(); commit(); toast('Datos de ejemplo cargados'); },
   wipe: () => withUndo('Todo borrado', () => { const keep = S.settings; S = fresh(); S.settings = keep; }),
+  'set-theme': el => { S.settings.theme = ['auto', 'light', 'dark'].includes(el.dataset.t) ? el.dataset.t : 'auto'; commit(); },
+  'toggle-theme': () => { S.settings.theme = isDark() ? 'light' : 'dark'; commit(); },
   'set-accent': el => { S.settings.accent = el.dataset.c; commit(); },
   'backup-download': () => {
     const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
@@ -1063,6 +1409,7 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-action]');
   if (el && A[el.dataset.action]) A[el.dataset.action](el, e);
 }, true);
+document.addEventListener('mousedown', e => { if (e.target.closest('.edtool')) e.preventDefault(); });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button][data-action]')) { e.preventDefault(); e.target.click(); }
 });
@@ -1070,14 +1417,15 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const f = e.target;
   if (f.id === 'f-contract') submitContract(f); else if (f.id === 'f-video') submitVideo(f); else if (f.id === 'f-pay') submitPay(f); else if (f.id === 'f-expense') submitExpense(f);
-  else if (f.id === 'f-terms') submitTerms(f); else if (f.id === 'f-sign') submitSign(f); else if (f.id === 'f-mysig') submitMySig();
+  else if (f.id === 'f-quote') submitQuote(f); else if (f.id === 'f-terms') submitTerms(f); else if (f.id === 'f-sign') submitSign(f); else if (f.id === 'f-mysig') submitMySig();
 });
-document.addEventListener('input', e => { if (e.target.closest('#f-video')) updateHint(); });
+document.addEventListener('input', e => { if (e.target.closest('#f-video')) { updateHint(); updateHold(); } if (e.target.closest('#f-quote')) quoteRefresh(); });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'set-name') { S.settings.name = t.value.trim() || 'Checo'; save(); $$('.bn').forEach(el => { el.textContent = S.settings.name; }); }
+  if (t.id === 'deliv-force') UI.force = t.checked;
+  else if (t.id === 'set-name') { S.settings.name = t.value.trim() || 'Checo'; save(); $$('.bn').forEach(el => { el.textContent = S.settings.name; }); }
   else if (t.id === 'set-cur') { S.settings.cur = t.value; save(); }
-  else if (t.id === 'set-fullname' || t.id === 'set-ci' || t.id === 'set-city') { S.settings[{ 'set-fullname': 'fullName', 'set-ci': 'ci', 'set-city': 'city' }[t.id]] = t.value.trim().slice(0, 80); save(); }
+  else if (t.id === 'set-fullname' || t.id === 'set-ci' || t.id === 'set-city' || t.id === 'set-address') { S.settings[{ 'set-fullname': 'fullName', 'set-ci': 'ci', 'set-city': 'city', 'set-address': 'address' }[t.id]] = t.value.trim().slice(0, 80); save(); }
   else if (t.dataset && t.dataset.term) { S.settings.terms = cleanTerms({ ...S.settings.terms, [t.dataset.term]: t.value }, S.settings.terms); t.value = S.settings.terms[t.dataset.term]; save(); }
   else if (t.dataset && t.dataset.stageName) { S.settings.stages[t.dataset.stageName] = t.value.trim() || DEF_STAGES[t.dataset.stageName]; save(); }
   else if (t.id === 'backup-file' && t.files && t.files[0]) {

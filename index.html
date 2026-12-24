@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Checo REC</title>
 <meta name="description" content="Agenda de contratos y grabaciones de video: calendario, tablero de videos y cobros.">
-<meta name="theme-color" content="#0E1A2B">
+<meta name="theme-color" content="#0E1A26">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Checo REC">
@@ -15,11 +15,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script>try{var t=JSON.parse(localStorage.getItem("checorec.v1")||"{}").settings.theme;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
-/* Plan: blanco frío + azul tinta, acento naranja editable, punto rojo REC. Barra lateral + contenido; en celular, barra inferior. */
-:root{--bg:#F4F6F9;--surface:#fff;--s2:#ECEFF4;--line:#DFE3EA;--ink:#0E1A2B;--ink2:#47546A;--ink3:#7B8799;--accent:#D9480F;--rec:#E5383B;--ok:#16895F;--warn:#B77900;--bad:#CF3636;--sh:0 1px 2px rgba(14,26,43,.05),0 8px 24px rgba(14,26,43,.06);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A111C;--surface:#111A29;--s2:#182338;--line:#233048;--ink:#EBF0F8;--ink2:#A9B5C8;--ink3:#74839B;--ok:#34C48B;--warn:#E0A526;--bad:#F06666;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0A111C;--surface:#111A29;--s2:#182338;--line:#233048;--ink:#EBF0F8;--ink2:#A9B5C8;--ink3:#74839B;--ok:#34C48B;--warn:#E0A526;--bad:#F06666;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}
+/* v5: paleta de Checo (acero y metal): negro azulado #0E1A26, acero #2C4A66, metal #5F88B0, plomo #7D8590, claro #B9C0C8, blanco #F4F6F8. Acento editable, punto rojo REC. Barra lateral + contenido; en celular, barra inferior. */
+:root{--bg:#F4F6F8;--surface:#fff;--s2:#E8ECF0;--line:#D3D9E0;--ink:#0E1A26;--ink2:#2C4A66;--ink3:#66707B;--accent:#2C4A66;--on-accent:#fff;--rec:#E5383B;--ok:#16895F;--warn:#9A6A00;--bad:#CF3636;--sh:0 1px 2px rgba(14,26,38,.05),0 8px 24px rgba(14,26,38,.07);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1A26;--surface:#132337;--s2:#1A2E45;--line:#24384F;--ink:#F4F6F8;--ink2:#B9C0C8;--ink3:#8A939E;--accent:#5F88B0;--on-accent:#0E1A26;--ok:#6FBF8E;--warn:#E3B45C;--bad:#F06666;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1A26;--surface:#132337;--s2:#1A2E45;--line:#24384F;--ink:#F4F6F8;--ink2:#B9C0C8;--ink3:#8A939E;--accent:#5F88B0;--on-accent:#0E1A26;--ok:#6FBF8E;--warn:#E3B45C;--bad:#F06666;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}
+body::before{content:"";position:fixed;inset:0 0 auto 0;height:3px;z-index:60;pointer-events:none;background:linear-gradient(90deg,#0E1A26 0%,#2C4A66 30%,#B9C0C8 50%,#5F88B0 70%,#0E1A26 100%)}
+@media print{body::before{display:none}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 14.5px/1.45 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
@@ -37,12 +40,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:400 14.5px/1.45 Geist,s
       <button class="btn" data-action="new-contract">+ Nuevo contrato</button>
       <button class="btn" data-action="new-expense">+ Nuevo gasto</button>
     </div>
+    <button type="button" class="btn ghost themebtn" data-action="toggle-theme"></button>
     <p class="side-note">Tus datos se guardan en este navegador. Haz un respaldo en Ajustes.</p>
   </aside>
   <main class="main">
     <div class="mbar">
       <a class="brand" href="#hoy" aria-label="Checo REC, inicio"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">REC</span></a>
-      <button class="btn primary sm" data-action="new-video">+ Video</button>
+      <span class="mbar-r"><button type="button" class="btn ghost sm themebtn icon" data-action="toggle-theme"></button>
+      <button class="btn primary sm" data-action="new-video">+ Video</button></span>
     </div>
     <div class="wrap" id="view"></div>
   </main>
