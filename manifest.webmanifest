@@ -1,6 +1,6 @@
 {
-  "name": "Checo REC",
-  "short_name": "Checo REC",
+  "name": "Checo REC Demo",
+  "short_name": "Checo REC Demo",
   "description": "Agenda de contratos y grabaciones de video",
   "lang": "es",
   "start_url": "./index.html",

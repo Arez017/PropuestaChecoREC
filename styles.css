@@ -453,3 +453,96 @@ dialog.wide{width:min(720px,calc(100vw - 24px))}
   .qf span{display:block;font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
   .qrow .icon-btn{align-self:end}
 }
+
+/* v5.2: datos de Checo que se llenan solos (bloqueados en el editor) */
+.ced [data-me]{background:#E3EAF2;color:#0E1A26;border-radius:4px;padding:0 3px;box-shadow:inset 0 0 0 1px #9FB4CA;cursor:default;user-select:none}
+
+/* v5.3: marca «ArezDev» del prototipo MVP, en el costado derecho (quitarla: borrar este bloque) */
+body::after{content:"ArezDev";position:fixed;right:5px;top:50%;transform:translateY(-50%);z-index:55;pointer-events:none;writing-mode:vertical-rl;font:700 13px/1 Inter,Arial,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:var(--ink3);opacity:.5}
+.paper{position:relative}
+.paper::after{content:"ArezDev";position:absolute;right:9px;top:150px;pointer-events:none;writing-mode:vertical-rl;font:700 12px/1 Arial,Helvetica,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:#7D8590;opacity:.55}
+@media print{body::after{display:none}.paper{padding-right:7mm!important}.paper::after{position:fixed;right:1mm;top:50%;transform:translateY(-50%);color:#8A929C;opacity:.7}}
+
+/* v6: servidor (login y estado de guardado) */
+body.locked .app,body.locked #fx{display:none}
+#login{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:var(--bg)}
+#login[hidden]{display:none}
+.login-card{width:100%;max-width:360px;display:grid;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 22px;box-shadow:var(--sh)}
+.login-card .brand{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700}
+.login-card .bt{font-family:"Instrument Serif",serif;font-style:italic;font-weight:400}
+.login-card .rec{width:10px;height:10px;border-radius:50%;background:var(--rec)}
+.login-msg{min-height:1.3em;margin:0;color:var(--bad);font-size:13px}
+.srvdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ink3);flex:none}
+.srvdot[data-s=ok]{background:var(--ok)}
+.srvdot[data-s=saving]{background:var(--warn);animation:srvp 1s ease-in-out infinite}
+.srvdot[data-s=offline],.srvdot[data-s=error],.srvdot[data-s=conflict]{background:var(--bad)}
+@keyframes srvp{50%{opacity:.35}}
+.srv-line{display:flex;align-items:center;gap:8px;margin:6px 0 10px;font-size:13.5px}
+
+/* v7: cuenta (contraseña provisional y propia) */
+.login-card[hidden]{display:none}
+p.r-sub{display:block;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.5}   /* los avisos largos se leen completos */
+#srv-box .r-sub{margin:0 0 8px}
+#srv-box .srv-line{margin-top:12px}
+
+/* v8: mi cuenta */
+.ava{display:inline-flex;align-items:center;justify-content:center;flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;background:var(--s2);border:1px solid var(--line);color:var(--ink);font:600 14px/1 Geist,system-ui,sans-serif;text-decoration:none}
+.ava img{width:100%;height:100%;object-fit:cover;display:block}
+.ava.big{width:76px;height:76px;font-size:28px}
+.me{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px;border-radius:10px;color:var(--ink);text-decoration:none}
+.me:hover{background:var(--s2)}
+.me-t{display:grid;min-width:0;line-height:1.25}
+.me-t b,.me-t small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-t small{color:var(--ink2);font-size:12px}
+.acc-top{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
+.acc-top b{display:block;margin-bottom:8px;font-weight:500}
+.acc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+#acc-box{margin-top:16px}
+.acc-row span{display:grid;min-width:0}
+.acc-row small{color:var(--ink2);font-size:12px}
+.acc-row b{font-weight:500;overflow-wrap:anywhere}
+.rbiz{margin:4px 0 0;font-weight:600}
+.mbar .brand{min-width:0;flex:0 1 auto}
+.mbar .bn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:4px}
+.mbar-r{flex:none}
+.srvdot{margin-left:6px}
+.srv-line .srvdot{margin-left:0}
+.side .brand{max-width:100%}
+.side .bn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-bottom:4px}
+.brand .rec{flex:none}
+
+/* v9: dos pasos y cambios hechos por ArezDev */
+.qr{width:200px;margin:0 auto}
+.qr svg{display:block;width:100%;border-radius:8px}
+.tfa-key,.tfa-codes{display:block;margin:0;padding:12px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font:500 15px/1.7 "Geist Mono",ui-monospace,monospace;overflow-wrap:anywhere;user-select:all}
+.tfa-codes{columns:2;margin:12px 0}
+.support{border-top:1px solid var(--line);padding-top:12px;font-size:13px;color:var(--ink2)}
+.support ul{margin:6px 0 0;padding-left:18px}
+.supl{margin:6px 0 12px;padding:0;list-style:none}
+.supl li{padding:10px 0;border-bottom:1px solid var(--line);font-weight:500}
+.supl small{display:block;font-weight:400;color:var(--ink2)}
+.form:not(.docdlg):not(.hub)>p.r-sub,.form:not(.docdlg):not(.hub)>p.hint-line,.form>.supl{padding-left:22px;padding-right:22px}
+.form>.tfa-codes{margin:12px 22px}
+
+/* v10: cotizaciones guardadas */
+.side{overflow-y:auto}
+.nav a{height:38px}
+.duo{display:none}
+.qbig{font-size:18px}
+.qbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.qbtns:empty{display:none}
+.qbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 22px 12px;font-size:13.5px;color:var(--ink2)}
+.docdlg>.qbar{flex-shrink:0}
+.quote dl{margin-bottom:16px}
+.quote .rtab tr.tot td{border-bottom:0;border-top:1.5px solid #111;font-weight:700;font-size:14px;padding-top:7px}
+.quote .qnote{white-space:pre-line}
+.quote .qfine{margin-top:16px;color:#555;font:400 11px/1.4 Geist,sans-serif}
+@media (max-width:860px){
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-bottom:18px}
+  .duo a{display:grid;place-items:center;height:36px;border-radius:8px;color:var(--ink2);font-weight:500;font-size:13.5px;text-decoration:none}
+  .duo a.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+}
+@media (max-width:600px){.qbar{padding-left:16px;padding-right:16px}}
+
+/* DEMO: los documentos salen marcados para que nadie los tome por reales */
+.paper::before{content:"DEMOSTRACIÓN · SIN VALIDEZ";display:block;text-align:center;color:#B00020;font:700 11px/1 Geist,sans-serif;letter-spacing:.12em;margin-bottom:14px}

@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Checo REC</title>
+<meta name="claude:search" content="Demo de una app para organizar contratos de grabación de video: calendario, cotizaciones, contratos con firma, cobros, recibos y gastos. Se entra con un usuario de prueba y todos los datos son inventados.">
+<!-- DEMO: el navegador bloquea cualquier llamada a un servidor -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
+<meta name="robots" content="noindex">
 <meta name="description" content="Agenda de contratos y grabaciones de video: calendario, tablero de videos y cobros.">
 <meta name="theme-color" content="#0E1A26">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,8 +19,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<script>try{var t=JSON.parse(localStorage.getItem("checorec.v1")||"{}").settings.theme;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=JSON.parse(localStorage.getItem("checorec.demo")||"{}").settings.theme;if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
+/* CAMBIO v8: lo oculto queda oculto aunque el navegador tenga estilos viejos guardados */
+[hidden]{display:none!important}
 /* v5: paleta de Checo (acero y metal): negro azulado #0E1A26, acero #2C4A66, metal #5F88B0, plomo #7D8590, claro #B9C0C8, blanco #F4F6F8. Acento editable, punto rojo REC. Barra lateral + contenido; en celular, barra inferior. */
 :root{--bg:#F4F6F8;--surface:#fff;--s2:#E8ECF0;--line:#D3D9E0;--ink:#0E1A26;--ink2:#2C4A66;--ink3:#66707B;--accent:#2C4A66;--on-accent:#fff;--rec:#E5383B;--ok:#16895F;--warn:#9A6A00;--bad:#CF3636;--sh:0 1px 2px rgba(14,26,38,.05),0 8px 24px rgba(14,26,38,.07);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1A26;--surface:#132337;--s2:#1A2E45;--line:#24384F;--ink:#F4F6F8;--ink2:#B9C0C8;--ink3:#8A939E;--accent:#5F88B0;--on-accent:#0E1A26;--ok:#6FBF8E;--warn:#E3B45C;--bad:#F06666;--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}}
@@ -28,35 +34,67 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 14.5px/1.45 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?demo=1">
 </head>
 <body>
 <div class="app">
   <aside class="side">
-    <a class="brand" href="#hoy" aria-label="Checo REC, inicio"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">REC</span></a>
+    <a class="brand" href="#hoy" aria-label="Checo REC, inicio"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">DEMO</span></a>
     <nav class="nav" id="nav" aria-label="Secciones"></nav>
     <div class="side-actions">
       <button class="btn primary" data-action="new-video">+ Nuevo video</button>
       <button class="btn" data-action="new-contract">+ Nuevo contrato</button>
       <button class="btn" data-action="new-expense">+ Nuevo gasto</button>
     </div>
+    <a class="me" href="#ajustes" aria-label="Mi cuenta"><span class="ava" data-ava></span><span class="me-t"><b data-nick></b><small data-biz></small></span></a>
     <button type="button" class="btn ghost themebtn" data-action="toggle-theme"></button>
-    <p class="side-note">Tus datos se guardan en este navegador. Haz un respaldo en Ajustes.</p>
+    <p class="side-note" id="side-note">Demo con datos inventados. No conecta con el sistema real.</p>
   </aside>
   <main class="main">
     <div class="mbar">
-      <a class="brand" href="#hoy" aria-label="Checo REC, inicio"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">REC</span></a>
-      <span class="mbar-r"><button type="button" class="btn ghost sm themebtn icon" data-action="toggle-theme"></button>
-      <button class="btn primary sm" data-action="new-video">+ Video</button></span>
+      <a class="brand" href="#hoy" aria-label="Checo REC, inicio"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">DEMO</span></a>
+      <span class="mbar-r"><span class="srvdot" id="srvdot" hidden></span><button type="button" class="btn ghost sm themebtn icon" data-action="toggle-theme"></button>
+      <button class="btn primary sm" data-action="new-video">+ Video</button><a class="ava" data-ava href="#ajustes" aria-label="Mi cuenta"></a></span>
     </div>
     <div class="wrap" id="view"></div>
   </main>
   <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
 </div>
+<div id="login" hidden>
+  <form id="f-login" class="login-card" autocomplete="on">
+    <div class="brand"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">DEMO</span></div>
+    <p class="r-sub"><b>Versión de demostración.</b> Entra con el usuario <b>demo</b> y la contraseña <b>demo1234</b>. Todos los datos son inventados.</p>
+    <label class="f">Correo o usuario<input name="email" type="text" value="demo" required autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label class="f">Contraseña<input name="password" type="password" value="demo1234" required autocomplete="off"></label>
+    <p id="login-msg" class="login-msg" role="alert"></p>
+    <button class="btn primary" type="submit">Entrar a la demo</button>
+  </form>
+  <!-- CAMBIO v9: segundo paso, si lo activó -->
+  <form id="f-code" class="login-card" autocomplete="on" hidden>
+    <div class="brand"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">DEMO</span></div>
+    <p class="r-sub"><b>Segundo paso.</b> Escribe el código de 6 números de tu app, o uno de respaldo.</p>
+    <label class="f">Código<input name="code" required maxlength="30" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+    <p class="login-msg" role="alert"></p>
+    <button class="btn primary" type="submit">Confirmar</button>
+    <button class="btn ghost" type="button" data-action="code-back">Volver</button>
+  </form>
+  <!-- CAMBIO v7: primera entrada con contraseña provisional -->
+  <form id="f-newpass" class="login-card" autocomplete="on" hidden>
+    <div class="brand"><span class="rec" aria-hidden="true"></span><span class="bn">Checo</span><span class="bt">DEMO</span></div>
+    <p class="r-sub"><b>Crea tu propia contraseña.</b> La que te dieron es provisional. Desde ahora solo tú sabrás la nueva.</p>
+    <input type="email" name="email" autocomplete="username" hidden>
+    <label class="f">Contraseña nueva<input name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>
+    <label class="f">Repítela<input name="password2" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>
+    <label class="check"><input type="checkbox" data-showpass> Mostrar contraseña</label>
+    <p class="hint-line">Mínimo 10 caracteres. Una frase corta es fácil de recordar.</p>
+    <p class="login-msg" role="alert"></p>
+    <button class="btn primary" type="submit">Guardar y entrar</button>
+  </form>
+</div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 <noscript>Checo REC necesita JavaScript para funcionar.</noscript>
-<script src="app.js"></script>
+<script src="app.js?demo=1"></script>
 </body>
 </html>

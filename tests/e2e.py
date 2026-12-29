@@ -455,6 +455,9 @@ def run(p):
     a_d, bg_d, on_d = acc(), page.evaluate("getComputedStyle(document.body).backgroundColor"), page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--on-accent').trim().toLowerCase()")
     ok("paleta: acento Acero es acero en claro y metal en oscuro", a_l == "#2c4a66" and a_d == "#5f88b0", f"{a_l}/{a_d}")
     ok("paleta: fondo oscuro negro azulado y texto oscuro sobre el metal", bg_d == "rgb(14, 26, 38)" and on_d == "#0e1a26", f"{bg_d} {on_d}")
+    # CAMBIO v5.3: marca ArezDev en un costado
+    wm = page.evaluate("(() => { const c = getComputedStyle(document.body, '::after'); return [c.content, c.position, c.pointerEvents, c.writingMode, c.right]; })()")
+    ok("marca de agua: «ArezDev» fija en el costado derecho y sin estorbar los clics", wm[0] == '"ArezDev"' and wm[1] == "fixed" and wm[2] == "none" and wm[3].startswith("vertical") and wm[4] == "5px", wm)
     ok("paleta: el acento propio (naranja) se mantiene fijo en ambos modos", (page.click("[data-action=set-accent][data-c='#D9480F']") or True) and acc() == "#d9480f" and page.evaluate("getComputedStyle(document.querySelector('.btn.primary')).color") == "rgb(255, 255, 255)")
     page.click("[data-action=set-accent][data-c='#2C4A66']")
     page.click("[data-action=set-theme][data-t=auto]")
@@ -466,6 +469,52 @@ def run(p):
     page.reload(); page.wait_for_timeout(400)
     ok("paleta: si Checo elige naranja después, se respeta al recargar", state(page)["settings"]["accent"] == "#D9480F")
     page.click("[data-action=set-accent][data-c='#2C4A66']") if page.locator("[data-action=set-accent]").count() else None
+    # CAMBIO v5.2: tus datos se llenan solos desde Ajustes y quedan bloqueados en el editor
+    page.goto(URL + "#ajustes"); page.wait_for_timeout(300)
+    old_me = {k: state(page)["settings"].get(k, "") for k in ("fullName", "ci", "address")}
+    for sel_, val in (("#set-fullname", "Alejandro Prueba"), ("#set-ci", "7654321 LP"), ("#set-address", "Calle Uno 12, El Alto")):
+        page.fill(sel_, val); page.press(sel_, "Tab")
+    cid = "ctest-datos"   # contrato propio de esta prueba: sin firma y sin texto editado
+    page.evaluate("""() => { const s = JSON.parse(localStorage.getItem('checorec.v1')); const c = JSON.parse(JSON.stringify(s.contracts[0]));
+      Object.assign(c, { id: 'ctest-datos', client: 'Cliente Datos', legalName: '', rep: '', repCI: '', sign: null, docHtml: '', demo: false }); s.contracts.push(c); localStorage.setItem('checorec.v1', JSON.stringify(s)); }""")
+    page.reload(); page.wait_for_timeout(400)
+    page.goto(URL + "#contratos"); page.wait_for_timeout(300)
+    page.locator(f"[data-action=hub][data-id='{cid}']").first.click(); page.wait_for_timeout(200)
+    page.click("#dlg [data-action=hub-tab][data-id=contrato]"); page.click("#dlg [data-action=edit-doc]"); page.wait_for_timeout(250)
+    locked = page.eval_on_selector_all("#ced [data-me]", "els => els.map(e => [e.dataset.me, e.getAttribute('contenteditable'), e.textContent])")
+    ok("datos propios: el editor los trae resaltados, bloqueados y con lo de Ajustes", len(locked) >= 4 and all(l[1] == "false" for l in locked) and {"name", "ci", "address", "city"} <= {l[0] for l in locked} and any(l[2] == "Alejandro Prueba" for l in locked), locked[:3])
+    page.click("#ced h3 >> nth=1"); page.keyboard.press("End"); page.keyboard.type(" (ANEXO)")
+    page.click("#dlg [data-action=ed-save]"); page.wait_for_timeout(300)
+    saved = state(page)["contracts"]
+    cdoc = [c for c in saved if c["id"] == cid][0]
+    ok("datos propios: el texto guardado lleva el marcador y no copia el nombre fijo", 'data-me="name"' in cdoc["docHtml"] and "ANEXO" in cdoc["docHtml"])
+    page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    page.goto(URL + "#ajustes"); page.wait_for_timeout(300)
+    page.fill("#set-fullname", "Nombre Cambiado"); page.press("#set-fullname", "Tab")
+    page.goto(URL + "#contratos"); page.wait_for_timeout(300)
+    page.locator(f"[data-action=hub][data-id='{cid}']").first.click(); page.wait_for_timeout(200)
+    page.click("#dlg [data-action=hub-tab][data-id=contrato]"); page.click("#dlg [data-action=view-contract]"); page.wait_for_timeout(250)
+    vdoc = page.inner_text("#dlg .paper")
+    ok("datos propios: si cambias Ajustes, el contrato editado se actualiza solo (y conserva lo editado)", "Nombre Cambiado" in vdoc and "Alejandro Prueba" not in vdoc and "ANEXO" in vdoc and page.locator("#dlg .paper [data-me]").count() == 0)
+    page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    # aviso si faltan datos propios al crear un contrato
+    page.goto(URL + "#ajustes"); page.wait_for_timeout(300)
+    page.fill("#set-ci", ""); page.press("#set-ci", "Tab"); page.fill("#set-address", ""); page.press("#set-address", "Tab")
+    page.goto(URL + "#contratos"); page.wait_for_timeout(300)
+    page.click("aside [data-action=new-contract]"); page.wait_for_timeout(250)
+    nt = page.inner_text("#dlg")
+    ok("datos propios: al crear un contrato avisa lo que falta en Ajustes", "Te falta: tu C.I., tu domicilio" in nt and page.locator("#dlg [data-action=go-ajustes]").count() == 1, nt[:120].replace("\n", " "))
+    page.click("#dlg [data-action=go-ajustes]"); page.wait_for_timeout(300)
+    ok("datos propios: el aviso lleva a Ajustes", page.evaluate("location.hash") == "#ajustes" and page.locator("#dlg[open]").count() == 0)
+    for sel_, val in (("#set-fullname", old_me["fullName"]), ("#set-ci", old_me["ci"]), ("#set-address", old_me["address"])):
+        page.fill(sel_, val); page.press(sel_, "Tab")
+    page.goto(URL + "#contratos"); page.wait_for_timeout(300)
+    page.click("aside [data-action=new-contract]"); page.wait_for_timeout(250)
+    full = all(old_me.values())
+    ok("datos propios: con los datos completos no hay aviso", full == ("Te falta" not in page.inner_text("#dlg")), old_me)
+    page.keyboard.press("Escape"); page.wait_for_timeout(150)
+    page.evaluate("() => { const s = JSON.parse(localStorage.getItem('checorec.v1')); s.contracts = s.contracts.filter(c => c.id !== 'ctest-datos'); localStorage.setItem('checorec.v1', JSON.stringify(s)); }")   # se borra el contrato de esta prueba
+    page.goto(URL + "#ajustes"); page.reload(); page.wait_for_timeout(400)   # las pruebas que siguen parten de Ajustes
     ok("ajustes: la firma guardada se ve", page.locator(".setgrid .sigprev img").count() == 1)
     page.click("[data-action=my-sig-del]")
     page.click("[data-action=my-sig]")

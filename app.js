@@ -1,9 +1,14 @@
-/* Checo REC · prototipo. Los datos viven en localStorage (clave checorec.v1). */
+/* Checo REC · DEMO. Datos inventados, solo en este navegador (clave checorec.demo). No tiene conexión con el sistema oficial.
+   Archivo generado desde la web oficial con build_demo.py. */
 (function () {
 'use strict';
 
 /* ---------- constantes ---------- */
-const LS_KEY = 'checorec.v1';
+let LS_KEY = 'checorec.demo';
+const LOCAL_KEY = 'checorec.v1';
+// CAMBIO v6: si config.js define window.CHECO_API, los datos viven en el servidor (Laravel + PostgreSQL). Si no, todo sigue como antes: en este navegador.
+const API = '';   // DEMO: sin servidor, aunque alguien defina CHECO_API
+if (API) LS_KEY = 'checorec.srv';   // en modo servidor, este navegador solo guarda una copia (los datos locales de antes no se tocan)
 const COLORS = ['#2F6BEB', '#E8590C', '#0FA37F', '#C2255C', '#7048E8', '#C99700', '#0A9FBF', '#D63939'];
 const ACCENTS = [['Acero', '#2C4A66'], ['Naranja', '#D9480F'], ['Azul', '#2F6BEB'], ['Verde', '#0B8A64'], ['Magenta', '#C2255C'], ['Violeta', '#7048E8']];
 const DEF_PRICES = [['Reel o TikTok vertical (30 s)', 150], ['Video corto (60 s)', 250], ['Video promocional (1 a 2 min)', 450]];   // CAMBIO v4: precios de ejemplo del cotizador
@@ -13,7 +18,7 @@ const DEF_STAGES = { guion: 'Guion', grabar: 'Por grabar', editar: 'En edición'
 const DEF_TERMS = { advancePct: 50, graceDays: 5, lateRate: 2, suspendDays: 15, revisions: 2 };
 const METHODS = ['Efectivo', 'Transferencia', 'QR', 'Otro'];
 const ORD = ['PRIMERA', 'SEGUNDA', 'TERCERA', 'CUARTA', 'QUINTA', 'SEXTA', 'SÉPTIMA', 'OCTAVA', 'NOVENA', 'DÉCIMA', 'DÉCIMA PRIMERA', 'DÉCIMA SEGUNDA', 'DÉCIMA TERCERA', 'DÉCIMA CUARTA', 'DÉCIMA QUINTA', 'DÉCIMA SEXTA', 'DÉCIMA SÉPTIMA', 'DÉCIMA OCTAVA', 'DÉCIMA NOVENA', 'VIGÉSIMA']; // CAMBIO v5: hasta 20 cláusulas, con el formato del abogado
-const ROUTES = [['hoy', 'Hoy'], ['calendario', 'Calendario'], ['contratos', 'Contratos'], ['videos', 'Videos'], ['gastos', 'Gastos'], ['ajustes', 'Ajustes']];
+const ROUTES = [['hoy', 'Hoy'], ['calendario', 'Calendario'], ['cotizaciones', 'Cotizaciones'], ['contratos', 'Contratos'], ['videos', 'Videos'], ['gastos', 'Gastos'], ['ajustes', 'Ajustes']];
 const EXP_CATS = ['Transporte', 'Equipo', 'Música y licencias', 'Alimentación', 'Locación', 'Edición externa', 'Publicidad', 'Internet y software', 'Otros'];
 const DAY3 = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const DAYF = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -24,6 +29,7 @@ const ICON = {
   hoy: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   contratos: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>',
+  cotizaciones: '<path d="M20.5 12.5l-8 8L3 11V3.5h7.5z"/><circle cx="7.5" cy="8" r="1.4"/>',   // CAMBIO v10
   videos: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
   ajustes: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   gastos: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
@@ -64,10 +70,10 @@ const money = n => `${S.settings.cur} ${num(n)}`;
 
 /* ---------- estado ---------- */
 let S = null;
-const UI = { hubId: '', hubTab: 'pagos', calMode: 'mes', cursor: todayStr(), sel: todayStr(), calContract: '', vFilter: '', cFilter: 'activo', gMonth: todayStr().slice(0, 7) + '-01', gContract: '' };
+const UI = { hubId: '', hubTab: 'pagos', calMode: 'mes', cursor: todayStr(), sel: todayStr(), calContract: '', vFilter: '', cFilter: 'activo', qFilter: 'abiertas', gMonth: todayStr().slice(0, 7) + '-01', gContract: '' };
 
 function fresh() {
-  return { v: 3, demo: false, settings: { name: 'Checo', accent: ACCENTS[0][1], palette: 1, theme: 'auto', prices: DEF_PRICES.map(([name, price]) => ({ name, price })), cur: 'Bs', stages: { ...DEF_STAGES }, fullName: '', ci: '', city: 'La Paz', address: '', sig: '', receiptNext: 1, terms: { ...DEF_TERMS } }, contracts: [], videos: [], expenses: [] };
+  return { v: 3, demo: false, settings: { name: 'Checo', accent: ACCENTS[0][1], palette: 1, theme: 'auto', prices: DEF_PRICES.map(([name, price]) => ({ name, price })), cur: 'Bs', stages: { ...DEF_STAGES }, fullName: '', ci: '', city: 'La Paz', address: '', sig: '', receiptNext: 1, terms: { ...DEF_TERMS }, business: '', photo: '', quoteNext: 1 }, contracts: [], videos: [], expenses: [], quotes: [] };
 }
 function cleanPrices(a) {   // CAMBIO v4: lista de tipos de video y precios del cotizador
   const out = (Array.isArray(a) ? a : []).filter(p => p && String(p.name || '').trim()).slice(0, 12).map(p => ({ name: String(p.name).trim().slice(0, 40), price: Math.min(1e7, Math.max(0, r2(p.price))) }));
@@ -86,6 +92,8 @@ function normalize(raw) {
   st.settings.palette = 1;
   st.settings.prices = cleanPrices(rs.prices);   // CAMBIO v4
   st.settings.receiptNext = Math.max(1, parseInt(rs.receiptNext, 10) || 1);
+  st.settings.business = String(rs.business == null ? '' : rs.business).slice(0, 60).trim();   // CAMBIO v8: mi cuenta
+  st.settings.photo = safePhoto(rs.photo);
   ['fullName', 'ci', 'city', 'address'].forEach(k => { st.settings[k] = String(rs[k] == null ? base.settings[k] : rs[k]).slice(0, 80); });
   st.contracts = (Array.isArray(raw.contracts) ? raw.contracts : []).filter(c => c && c.id).map(c => {
     const o = { title: '', notes: '', status: 'activo', amount: 0, paid: 0, deadline: '', total: 1, phone: '', ci: '', ...c, color: safeColor(c.color, COLORS[0]) };
@@ -108,10 +116,28 @@ function normalize(raw) {
   st.expenses = (Array.isArray(raw.expenses) ? raw.expenses : []).filter(x => x && x.id).map(x => ({
     concept: '', cat: 'Otros', contractId: '', notes: '', ...x, amount: +x.amount || 0, date: String(x.date || todayStr())
   }));
+  // CAMBIO v10: cotizaciones guardadas. El siguiente número nunca queda por debajo de uno ya usado.
+  const ids = new Set(st.contracts.map(c => c.id));
+  st.quotes = (Array.isArray(raw.quotes) ? raw.quotes : []).filter(q => q && q.id).map(q => cleanQuote(q, ids));
+  st.settings.quoteNext = Math.max(1, parseInt(rs.quoteNext, 10) || 1, ...st.quotes.map(q => q.no + 1));
   return st;
+}
+const Q_STATUS = ['borrador', 'enviada', 'aceptada', 'rechazada'];
+function cleanQuote(q, ids) {   // mismos límites que StateNormalizer::quote() en el servidor
+  const t = (x, n) => String(x == null ? '' : x).slice(0, n), day = (x, fb) => /^\d{4}-\d\d-\d\d$/.test(x || '') ? x : fb;
+  const o = {
+    id: String(q.id), createdAt: +q.createdAt || 0, no: Math.max(0, parseInt(q.no, 10) || 0), date: day(q.date, todayStr()), validDays: Math.trunc(clamp(q.validDays, 1, 365, 15)),
+    client: t(q.client, 120), title: t(q.title, 160), phone: t(q.phone, 40),
+    items: (Array.isArray(q.items) ? q.items : []).filter(l => l && typeof l === 'object').slice(0, 20).map(l => ({ name: t(l.name, 40), qty: Math.trunc(clamp(l.qty, 0, 99, 0)), price: r2(clamp(l.price, 0, 1e7, 0)) })),
+    extra: r2(clamp(q.extra, 0, 1e7, 0)), disc: r2(clamp(q.disc, 0, 50, 0)), adv: r2(clamp(q.adv, 0, 100, 50)), deadline: day(q.deadline, ''), notes: t(q.notes, 1000),
+    status: Q_STATUS.includes(q.status) ? q.status : 'borrador', sentAt: /^\d{4}-\d\d-\d\d/.test(q.sentAt || '') ? t(q.sentAt, 30) : '', contractId: ids.has(q.contractId) ? q.contractId : ''
+  };
+  if (q.demo) o.demo = true;
+  return o;
 }
 const HTML_OK = new Set(['P', 'H1', 'H2', 'H3', 'B', 'STRONG', 'I', 'EM', 'U', 'BR', 'UL', 'OL', 'LI', 'DIV', 'SPAN']);
 const HTML_DROP = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META', 'FORM', 'INPUT', 'BUTTON', 'SVG', 'MATH', 'IMG', 'VIDEO', 'AUDIO', 'NOSCRIPT', 'TEMPLATE', 'CANVAS', 'TEXTAREA', 'SELECT', 'BASE']);
+const ME_KEYS = ['name', 'ci', 'address', 'city'];   // CAMBIO v5.2: datos de Checo que se llenan solos desde Ajustes
 function cleanHtml(html) {
   if (!html) return '';
   const src = new DOMParser().parseFromString('<body>' + String(html).slice(0, 60000), 'text/html').body, out = document.createElement('div');
@@ -119,6 +145,7 @@ function cleanHtml(html) {
     from.childNodes.forEach(n => {
       if (n.nodeType === 3) to.appendChild(document.createTextNode(n.textContent));
       else if (n.nodeType === 1 && !HTML_DROP.has(n.tagName)) {
+        if (n.tagName === 'SPAN' && ME_KEYS.includes(n.getAttribute('data-me'))) { const e = document.createElement('span'); e.setAttribute('data-me', n.getAttribute('data-me')); e.textContent = n.textContent; to.appendChild(e); return; }   // CAMBIO v5.2: dato automático de Checo
         if (HTML_OK.has(n.tagName)) {
           const e = document.createElement(n.tagName.toLowerCase()), m = /text-align:\s*(left|center|right|justify)/i.exec(n.getAttribute('style') || '');
           if (m) e.style.textAlign = m[1].toLowerCase();
@@ -134,6 +161,7 @@ function cleanTerms(t, fb) {
   t = t || {}; fb = fb || DEF_TERMS;
   return { advancePct: clamp(t.advancePct, 0, 100, fb.advancePct), graceDays: Math.round(clamp(t.graceDays, 0, 90, fb.graceDays)), lateRate: clamp(t.lateRate, 0, 20, fb.lateRate), suspendDays: Math.round(clamp(t.suspendDays, 0, 365, fb.suspendDays)), revisions: Math.round(clamp(t.revisions, 0, 20, fb.revisions)) };
 }
+const safePhoto = x => (typeof x === 'string' && x.length < 150000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x)) ? x : '';
 const safeImg = x => (typeof x === 'string' && x.length < 400000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(x)) ? x : '';
 function cleanSign(g) {
   if (!g || typeof g !== 'object' || !g.doc || typeof g.doc !== 'object' || !Array.isArray(g.doc.clauses)) return null;
@@ -145,7 +173,8 @@ function cleanSign(g) {
   };
 }
 function load() { try { return normalize(JSON.parse(localStorage.getItem(LS_KEY) || 'null')); } catch (e) { return null; } }
-function save() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* sin almacenamiento: se queda en memoria */ } }
+function saveLocal() { try { localStorage.setItem(LS_KEY, JSON.stringify(S)); } catch (e) { /* sin almacenamiento: se queda en memoria */ } }
+function save() { saveLocal(); touch(); }   // CAMBIO v6: con servidor, cada cambio también se sube
 function commit() { save(); render(); }
 
 function demoState() {
@@ -171,7 +200,7 @@ function demoState() {
       const sg = { at: at.toISOString(), clientName: c.client, clientCI: '0000000', clientSig: demoSig(i), checoName: 'Checo (ejemplo)', checoCI: '0000000', checoSig: demoSig(i + 3), doc: buildContract(c, c.startDate) };
       sg.hash = sha256(JSON.stringify([sg.doc, sg.clientName, sg.clientCI, sg.checoName, sg.checoCI, sg.at])); c.sign = sg;
     });
-  } finally { S = prevS; st.settings.fullName = ''; st.settings.ci = ''; }
+  } finally { S = prevS; Object.assign(st.settings, { fullName: 'Persona de Ejemplo', ci: '0000000', address: 'Calle de Ejemplo 123', business: 'Estudio de Ejemplo', sig: demoSig(4) }); }
   const V = [
     [0, 'Tour del local', 'publicado', -6, '10:00', '11:30', 'En el local'],
     [0, 'Latte art en cámara lenta', 'publicado', -3, '15:00', '16:00', 'En el local'],
@@ -209,6 +238,13 @@ function demoState() {
     [null, 'Internet del mes', 180, -10, 'Internet y software'], [null, 'Batería extra para la cámara', 250, -14, 'Equipo']
   ];
   st.expenses = X.map((r, i) => ({ id: 'de' + i, demo: true, contractId: r[0] == null ? '' : 'dc' + r[0], concept: r[1], amount: r[2], date: D(r[3]), cat: r[4], notes: '', createdAt: i }));
+  const Q = [   // CAMBIO v10: cotizaciones de ejemplo
+    ['Café Mirador', 'Reels del menú y del local', [['Reel o TikTok vertical (30 s)', 8, 300]], -24, 'aceptada', 'dc0'],
+    ['Pastelería Nube', 'Videos para el Día de la Madre', [['Video corto (60 s)', 4, 250], ['Video promocional (1 a 2 min)', 1, 450]], -1, 'enviada', ''],
+    ['Taller Rápido', 'Presentación del taller', [['Video promocional (1 a 2 min)', 2, 450]], 0, 'borrador', '']
+  ];
+  st.quotes = Q.map((r, i) => cleanQuote({ id: 'dq' + i, demo: true, createdAt: i, no: i + 1, date: D(r[3]), client: r[0], title: r[1], items: r[2].map(([name, qty, price]) => ({ name, qty, price })), adv: 50, status: r[4], sentAt: r[4] === 'borrador' ? '' : addDays(new Date(), r[3]).toISOString(), contractId: r[5] }, new Set(['dc0'])));
+  st.settings.quoteNext = 4;
   return st;
 }
 
@@ -274,6 +310,11 @@ function alerts() {
       out.push({ kind: n < 0 ? 'bad' : 'warn', mark: '!', html: `<b>${esc(c.client)}</b> ${n < 0 ? 'se venció' : 'entrega'} ${rel(c.deadline)} y faltan ${st.total - st.pub} ${st.total - st.pub === 1 ? 'video' : 'videos'} por publicar`, action: 'edit-contract', id: c.id });
     }
   });
+  S.quotes.filter(q => q.status === 'enviada').forEach(q => {   // CAMBIO v10: cotizaciones sin respuesta
+    const k = quoteKind(q), ago = daysSince(q.sentAt || q.date), past = diffDays(today, quoteUntil(q));
+    if (k === 'enviada' && ago >= 3) out.push({ kind: 'warn', mark: '!', html: `<b>${esc(q.client)}</b> no respondió tu cotización de ${esc(money(quoteCalc(q).total))} (enviada ${agoTxt(ago)})`, action: 'view-quote', id: q.id, btn: ['quote-wa', 'Recordar'] });
+    else if (k === 'vencida' && past <= 7) out.push({ kind: 'warn', mark: '!', html: `Venció la cotización de <b>${esc(q.client)}</b> por ${esc(money(quoteCalc(q).total))} sin respuesta`, action: 'view-quote', id: q.id, btn: ['quote-wa', 'Recordar'] });
+  });
   const nodate = S.videos.filter(v => !v.date && v.stage !== 'publicado').length;
   if (nodate) out.push({ kind: 'info', mark: 'i', html: `${nodate} ${nodate === 1 ? 'video sin fecha' : 'videos sin fecha'} para agendar`, href: '#calendario' });
   return out;
@@ -309,7 +350,7 @@ function filterChips(action, current, extra = '') {
   return `<div class="filters" role="group" aria-label="Filtrar por contrato"><button class="fchip ${!current ? 'on' : ''}" data-action="${action}" data-id="">Todos</button>${list.map(c => `<button class="fchip ${current === c.id ? 'on' : ''}" data-action="${action}" data-id="${c.id}"><i style="--c:${safeColor(c.color, '#888')}"></i>${esc(c.client)}</button>`).join('')}${extra}</div>`;
 }
 const pageHead = (title, sub, actions) => `<header class="head"><div><h1>${title}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div><div class="head-actions">${actions || ''}</div></header>`;
-const bannerHTML = () => `<div class="banner"><span><b>Estos son datos de ejemplo.</b> Muévelos, arrástralos y mira cómo responde. Cuando quieras empezar en serio:</span><button class="btn primary sm" data-action="clear-demo">Empezar con mis contratos</button></div>`;
+const bannerHTML = () => `<div class="banner"><span><b>Versión de demostración.</b> Clientes, montos y firmas son inventados. Prueba lo que quieras: no afecta al sistema real.</span><button class="btn sm" data-action="demo-reset">Reiniciar la demo</button></div>`;
 
 /* ---------- vistas ---------- */
 function viewHoy() {
@@ -449,9 +490,43 @@ function viewContratos() {
     </article>`;
   }).join('');
   return `${pageHead('Contratos', 'Cada contrato lleva sus videos, su entrega y sus cobros.', '<button class="btn" data-action="quote">Cotizar</button><button class="btn primary" data-action="new-contract">+ Nuevo contrato</button>')}
-  <div class="sumstrip"><div class="sum"><span>Contratado</span><b>${esc(money(amount))}</b></div><div class="sum"><span>Cobrado</span><b>${esc(money(paid))}</b></div><div class="sum"><span>Gastos</span><b>${esc(money(spent))}</b></div><div class="sum ${paid - spent < 0 ? 'neg' : 'pos'}"><span>Ganancia real</span><b>${esc(money(paid - spent))}</b></div><div class="sum due"><span>Por cobrar</span><b>${esc(money(Math.max(0, amount - paid)))}</b></div></div>
+  ${duoSwitch('contratos')}<div class="sumstrip"><div class="sum"><span>Contratado</span><b>${esc(money(amount))}</b></div><div class="sum"><span>Cobrado</span><b>${esc(money(paid))}</b></div><div class="sum"><span>Gastos</span><b>${esc(money(spent))}</b></div><div class="sum ${paid - spent < 0 ? 'neg' : 'pos'}"><span>Ganancia real</span><b>${esc(money(paid - spent))}</b></div><div class="sum due"><span>Por cobrar</span><b>${esc(money(Math.max(0, amount - paid)))}</b></div></div>
   ${lateBanner}<div class="filters">${chips}</div>
   ${cards ? `<div class="cgrid">${cards}</div>` : `<div class="card">${emptyMsg(all.length ? 'Nada en esta lista' : 'Aún no hay contratos', all.length ? 'Cambia el filtro para ver los demás.' : 'Agrega el primero con el botón de arriba.')}</div>`}`;
+}
+
+/* CAMBIO v10: cotizaciones guardadas. En el celular no entran 7 secciones abajo, así que se llega desde Contratos con este selector. */
+const duoSwitch = r => `<div class="seg duo" role="group" aria-label="Contratos o cotizaciones"><a href="#contratos" class="${r === 'contratos' ? 'on' : ''}">Contratos</a><a href="#cotizaciones" class="${r === 'cotizaciones' ? 'on' : ''}">Cotizaciones</a></div>`;
+const Q_TXT = { borrador: 'Borrador', enviada: 'Esperando respuesta', vencida: 'Vencida', aceptada: 'Aceptada', rechazada: 'No aceptada' };
+const Q_CLS = { borrador: '', enviada: 'warn', vencida: 'bad', aceptada: 'ok', rechazada: '' };
+const qOf = id => S.quotes.find(q => q.id === id);
+const qNo = q => 'COT-' + String(q.no).padStart(4, '0');
+const quoteUntil = q => ds(addDays(pd(q.date), q.validDays));
+const quoteKind = q => q.status === 'enviada' && quoteUntil(q) < todayStr() ? 'vencida' : q.status;
+const quoteName = q => q.title || q.items.map(l => `${l.qty} ${l.name || 'Video'}`).join(' + ');
+const quotePill = q => { const k = quoteKind(q); return `<span class="pill ${Q_CLS[k]}">${Q_TXT[k]}</span>`; };
+function viewCotizaciones() {
+  const all = S.quotes, open = q => q.status === 'borrador' || q.status === 'enviada', f = UI.qFilter;
+  const is = { abiertas: open, aceptada: q => q.status === 'aceptada', rechazada: q => q.status === 'rechazada', todas: () => true };
+  const list = all.filter(is[f]).sort((a, b) => b.date.localeCompare(a.date) || b.no - a.no), tot = a => a.reduce((t, q) => r2(t + quoteCalc(q).total), 0);
+  const yes = all.filter(is.aceptada), no = all.filter(is.rechazada), wait = all.filter(q => quoteKind(q) === 'enviada'), n = yes.length + no.length;
+  const chips = [['abiertas', `Abiertas (${all.filter(open).length})`], ['aceptada', `Aceptadas (${yes.length})`], ['rechazada', `No aceptadas (${no.length})`], ['todas', 'Todas']]
+    .map(([k, l]) => `<button class="fchip ${f === k ? 'on' : ''}" data-action="q-filter" data-id="${k}">${l}</button>`).join('');
+  const cards = list.map(q => {
+    const K = quoteCalc(q), k = quoteKind(q), c = cOf(q.contractId);
+    const when = k === 'vencida' ? `<span class="bad">Venció ${esc(rel(quoteUntil(q)))}</span>` : k === 'enviada' ? `<span>Vale hasta el ${esc(fmtDMY(quoteUntil(q)))}</span>` : '';
+    const btn = c ? `<button class="btn sm" data-action="hub" data-id="${c.id}" data-tab="contrato">Ver contrato</button>`
+      : k === 'aceptada' ? `<button class="btn sm primary" data-action="quote-yes" data-id="${q.id}">Crear contrato</button>`
+      : k === 'rechazada' ? '' : `<button class="btn sm ${k === 'borrador' ? 'primary' : ''}" data-action="quote-wa" data-id="${q.id}">${k === 'borrador' ? 'Enviar' : 'Recordar'}</button><button class="btn sm ${k === 'borrador' ? '' : 'primary'}" data-action="quote-yes" data-id="${q.id}">Aceptó</button>`;
+    return `<article class="card ccard qcard ${k === 'rechazada' ? 'off' : ''}" style="--c:var(--${{ enviada: 'warn', vencida: 'bad', aceptada: 'ok' }[k] || 'ink3'})" data-action="view-quote" data-id="${q.id}" tabindex="0" role="button">
+      <div class="c-head"><div><h3>${esc(q.client)}${q.demo ? '<span class="tag">ejemplo</span>' : ''}</h3><p>${esc(quoteName(q))}</p></div>${quotePill(q)}</div>
+      <div class="c-meta"><span class="mono">${qNo(q)} · ${esc(fmtDMY(q.date))}</span>${when}</div>
+      <div class="c-pay"><div class="line"><span>Total · ${K.videos} ${K.videos === 1 ? 'video' : 'videos'}</span><b class="qbig">${esc(money(K.total))}</b></div><div class="qbtns">${btn}</div></div></article>`;
+  }).join('');
+  return `${pageHead('Cotizaciones', 'Guarda cada precio que ofreces y conviértelo en contrato cuando te digan que sí.', '<button class="btn primary" data-action="quote">+ Nueva cotización</button>')}
+  ${duoSwitch('cotizaciones')}<div class="sumstrip"><div class="sum due"><span>Esperando respuesta</span><b>${esc(money(tot(wait)))}</b></div><div class="sum pos"><span>Aceptado</span><b>${esc(money(tot(yes)))}</b></div>${n ? `<div class="sum"><span>Te dicen que sí</span><b>${yes.length} de ${n}</b></div>` : ''}</div>
+  <div class="filters">${chips}</div>
+  ${cards ? `<div class="cgrid">${cards}</div>` : `<div class="card">${emptyMsg(all.length ? 'Nada en esta lista' : 'Aún no hay cotizaciones', all.length ? 'Cambia el filtro para ver las demás.' : 'Haz la primera con el botón de arriba. Queda guardada aunque el cliente todavía no responda.')}</div>`}`;
 }
 
 function viewVideos() {
@@ -503,8 +578,14 @@ function viewAjustes() {
   const st = S.settings;
   return `${pageHead('Ajustes', 'Hazlo tuyo. Los cambios se guardan solos.', '')}
   <div class="setgrid">
-    <section class="card"><div class="ch"><h2>Perfil</h2></div><div class="fields">
-      <label class="f">Tu nombre<input id="set-name" value="${esc(st.name)}" maxlength="24" autocomplete="off"></label>
+    <section class="card" id="mi-cuenta"><div class="ch"><h2>Mi cuenta</h2></div>
+      <div class="acc-top"><span class="ava big" data-ava>${avaHTML()}</span><div><b>Foto de perfil</b><div class="set-row"><label class="btn sm" style="cursor:pointer">${st.photo ? 'Cambiar foto' : 'Poner foto'}<input type="file" id="set-photo" accept="image/*" hidden></label>${st.photo ? '<button type="button" class="btn sm danger" data-action="photo-del">Quitar</button>' : ''}</div></div></div>
+      <div class="fields">
+      <label class="f">Apodo (así te saluda la app)<input id="set-name" value="${esc(st.name)}" maxlength="24" autocomplete="off"></label>
+      <label class="f">Empresa o marca<input id="set-business" value="${esc(st.business)}" maxlength="60" placeholder="Sale en tus recibos y reportes" autocomplete="off"></label></div>
+      ${SYNC.on ? `<div id="acc-box">${accBox()}</div>` : ''}</section>
+    ${SYNC.on ? `<section class="card"><div class="ch"><h2>Servidor</h2></div><div id="srv-box">${srvBox()}</div></section>` : ''}
+    <section class="card"><div class="ch"><h2>Apariencia y moneda</h2></div><div class="fields">
       <label class="f">Moneda<select id="set-cur"><option ${st.cur === 'Bs' ? 'selected' : ''}>Bs</option><option ${st.cur === '$us' ? 'selected' : ''}>$us</option></select></label>
       <div class="f span2">Tema<div class="set-row">${THEMES.map(([k, n]) => `<button type="button" class="btn sm" data-action="set-theme" data-t="${k}" aria-pressed="${st.theme === k}">${n}</button>`).join('')}</div></div>
       <div class="f span2">Color de acento<div class="set-row">${ACCENTS.map(([n, c]) => `<button class="sw-btn" style="--c:${c}" data-action="set-accent" data-c="${c}" aria-pressed="${st.accent === c}" aria-label="${n}" title="${n}"></button>`).join('')}</div></div></div></section>
@@ -523,18 +604,12 @@ function viewAjustes() {
       <label class="f">Rondas de cambios incluidas<input data-term="revisions" type="number" min="0" max="20" step="1" value="${esc(st.terms.revisions)}"></label></div></section>
     <section class="card"><div class="ch"><h2>Etapas de un video</h2></div><p class="r-sub" style="margin-bottom:10px">Cambia los nombres como te acomode.</p><div class="fields">
       ${STAGE_KEYS.map(k => `<label class="f">${esc(DEF_STAGES[k])}<input data-stage-name="${k}" value="${esc(stageLabel(k))}" maxlength="20" autocomplete="off"></label>`).join('')}</div></section>
-    <section class="card"><div class="ch"><h2>Respaldo</h2></div>
-      <p class="r-sub" style="margin-bottom:10px">Tus datos viven en este navegador. Descarga el archivo o copia el texto y guárdalo en un lugar seguro (por ejemplo, en un mensaje a ti mismo). Para restaurar, abre el archivo o pega el texto y pulsa Importar.</p>
-      <label class="f">Respaldo<textarea id="backup" rows="4" placeholder="Pulsa “Copiar respaldo” o pega aquí un respaldo para importarlo" spellcheck="false"></textarea></label>
-      <div class="set-row" style="margin-top:10px"><button class="btn primary sm" data-action="backup-download">Descargar archivo</button><button class="btn sm" data-action="backup-copy">Copiar respaldo</button><button class="btn sm" data-action="backup-import">Importar</button><label class="btn sm" style="cursor:pointer">Abrir archivo<input type="file" id="backup-file" accept=".json,application/json" hidden></label></div></section>
-    <section class="card"><div class="ch"><h2>Datos</h2></div><div class="set-row">
-      ${S.contracts.length === 0 ? '<button class="btn sm" data-action="load-demo">Cargar datos de ejemplo</button>' : ''}
-      <button class="btn sm danger" data-action="wipe">Borrar todo</button></div>
-      <p class="r-sub" style="margin-top:10px">Borrar todo se puede deshacer durante unos segundos.</p></section>
+    <section class="card"><div class="ch"><h2>Demo</h2></div><p class="r-sub" style="margin-bottom:10px">Todo lo que ves es inventado y vive solo en este navegador. No escribas datos de clientes reales.</p>
+      <div class="set-row"><button class="btn sm" data-action="demo-reset">Reiniciar la demo</button><button class="btn sm" data-action="demo-out">Salir</button></div></section>
   </div>`;
 }
 
-const VIEWS = { hoy: viewHoy, calendario: viewCalendario, contratos: viewContratos, videos: viewVideos, gastos: viewGastos, ajustes: viewAjustes };
+const VIEWS = { hoy: viewHoy, calendario: viewCalendario, cotizaciones: viewCotizaciones, contratos: viewContratos, videos: viewVideos, gastos: viewGastos, ajustes: viewAjustes };
 const route = () => { const r = location.hash.slice(1); return VIEWS[r] ? r : 'hoy'; };
 
 /* CAMBIO: tema claro / oscuro elegido por el usuario (auto = el del dispositivo) */
@@ -557,14 +632,40 @@ function render() {
   const ac = safeColor(S.settings.accent, ACCENTS[0][1]), rs0 = document.documentElement.style;
   if (ac.toLowerCase() === ACCENTS[0][1].toLowerCase()) { rs0.removeProperty('--accent'); rs0.removeProperty('--on-accent'); } else { rs0.setProperty('--accent', ac); rs0.setProperty('--on-accent', '#fff'); }
   const r = route(), y = window.scrollY;
-  $$('[data-r]').forEach(a => { const on = a.dataset.r === r; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  $$('.bn').forEach(el => { el.textContent = S.settings.name || 'Checo'; });
+  $$('[data-r]').forEach(a => { const on = a.dataset.r === r || (r === 'cotizaciones' && a.dataset.r === 'contratos' && !!a.closest('#tabs')); a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  paintMe();
   $('#view').innerHTML = VIEWS[r]();
   window.scrollTo(0, y);
 }
+/* CAMBIO v8: foto, apodo y empresa en el menú */
+function avaHTML() {
+  const st = S.settings;
+  return st.photo ? `<img src="${st.photo}" alt="">` : esc((st.name || 'C').trim().charAt(0).toUpperCase());
+}
+function paintMe() {
+  const st = S.settings;
+  $$('.bn').forEach(el => { el.textContent = st.name || 'Checo'; });
+  $$('[data-ava]').forEach(el => { el.innerHTML = avaHTML(); });
+  $$('[data-nick]').forEach(el => { el.textContent = st.name; });
+  $$('[data-biz]').forEach(el => { el.textContent = st.business || 'Mi cuenta'; });
+}
+function loadPhoto(file) {   // recorta al centro y achica a 256 px: pesa poco y no guarda la ubicación de la foto
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => {
+    URL.revokeObjectURL(url);
+    const n = Math.min(im.naturalWidth, im.naturalHeight), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
+    g.drawImage(im, (im.naturalWidth - n) / 2, (im.naturalHeight - n) / 2, n, n, 0, 0, 256, 256);
+    const p = safePhoto(cv.toDataURL('image/jpeg', .85));
+    if (!p) { toast('No se pudo usar esa foto'); return; }
+    S.settings.photo = p; commit(); toast('Foto guardada');
+  };
+  im.onerror = () => { URL.revokeObjectURL(url); toast('No se pudo abrir esa foto. Prueba con una JPG o PNG.'); };
+  im.src = url;
+}
 function buildNav() {
   const html = ROUTES.map(([k, l]) => `<a href="#${k}" data-r="${k}">${svg(k)}<span>${l}</span></a>`).join('');
-  $('#nav').innerHTML = html; $('#tabs').innerHTML = html;
+  $('#nav').innerHTML = html; $('#tabs').innerHTML = html; $('#tabs [data-r=cotizaciones]').remove();   // CAMBIO v10
 }
 
 /* ---------- ventanas (formularios) ---------- */
@@ -585,6 +686,7 @@ function openContractForm(c) {
   const vids = isNew ? [] : S.videos.filter(v => v.contractId === c.id).sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   openModal(`<form id="f-contract" class="form" data-id="${isNew ? '' : c.id}">
     <div class="m-head"><h2>${isNew ? 'Nuevo contrato' : 'Editar contrato'}</h2>${closeBtn}</div>
+    ${isNew ? meNotice() : ''}
     <div class="fields">
       <label class="f span2">Cliente<input name="client" required value="${esc(c.client)}" autocomplete="off" ${isNew ? 'autofocus' : ''}></label>
       <label class="f span2">Trabajo<input name="title" value="${esc(c.title)}" placeholder="Ej. Reels del menú y del local" autocomplete="off"></label>
@@ -608,8 +710,16 @@ function openContractForm(c) {
     ${isNew ? '' : `<div class="vl-head"><h3>Cobros, recibos y contrato</h3><button type="button" class="btn sm primary" data-action="hub" data-id="${c.id}">Abrir</button></div>
       <div class="vl-head"><h3>Videos de este contrato (${vids.length})</h3><button type="button" class="btn sm" data-action="new-video" data-contract="${c.id}">+ Video</button></div>
       <div class="vlist">${vids.length ? vids.map(v => rowHTML(v)).join('') : '<p class="hint-line" style="padding:12px">Aún no hay videos.</p>'}</div>`}
-    <div class="m-foot">${isNew ? '' : `<button type="button" class="btn ghost danger" data-action="del-contract" data-id="${c.id}">Eliminar</button>`}<span class="grow"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>
+    <div class="m-foot">${isNew || (c.sign && SYNC.on) ? '' : `<button type="button" class="btn ghost danger" data-action="del-contract" data-id="${c.id}">Eliminar</button>`}<span class="grow"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div>
   </form>`);
+  if (!isNew && c.sign && SYNC.on) lockSignedFields();   // CAMBIO v6: el servidor no deja cambiar lo firmado
+}
+const LOCKED_FIELDS = ['client', 'title', 'total', 'ci', 'startDate', 'legalName', 'rep', 'repCI', 'address'];
+function lockSignedFields() {
+  const f = $('#f-contract'); if (!f) return;
+  LOCKED_FIELDS.concat(['amount']).forEach(n => { const el = f.elements[n]; if (el) { el.readOnly = true; el.title = 'Contrato firmado: ya no se puede cambiar'; } });
+  const d = f.querySelector('details.legal'); if (d) d.open = true;
+  f.querySelector('.fields').insertAdjacentHTML('afterbegin', '<p class="span2 hint-line" style="color:var(--warn)">Contrato firmado: los datos del contrato ya no se cambian. Sí puedes cambiar estado, notas, entrega, teléfono y color.</p>');
 }
 function submitContract(form) {
   const f = new FormData(form), id = form.dataset.id;
@@ -622,7 +732,7 @@ function submitContract(form) {
     legalName: String(f.get('legalName') || '').trim().slice(0, 160), rep: String(f.get('rep') || '').trim().slice(0, 160), repCI: String(f.get('repCI') || '').trim().slice(0, 40), address: String(f.get('address') || '').trim().slice(0, 160)
   };
   if (!o.client) { toast('Escribe el nombre del cliente'); return; }
-  if (id) { const k = cOf(id), { paid, ...rest } = o; if (k.sign) delete rest.amount; Object.assign(k, rest); }   // CAMBIO: lo cobrado solo cambia con cobros; firmado = monto fijo
+  if (id) { const k = cOf(id), { paid, ...rest } = o; if (k.sign) { delete rest.amount; if (SYNC.on) LOCKED_FIELDS.forEach(n => { delete rest[n]; }); } Object.assign(k, rest); }   // CAMBIO: lo cobrado solo cambia con cobros; firmado = monto fijo
   else {
     if (S.demo) dropDemo();
     if (o.amount > 0) o.paid = Math.min(o.paid, o.amount);
@@ -635,7 +745,9 @@ function submitContract(form) {
   closeModal(); commit(); toast(id ? 'Contrato guardado' : 'Contrato creado');
 }
 function dropDemo() {
-  S.contracts = S.contracts.filter(c => !c.demo); S.videos = S.videos.filter(v => !v.demo); S.expenses = S.expenses.filter(x => !x.demo); S.demo = false;
+  return;   // DEMO: los ejemplos se quedan
+  S.contracts = S.contracts.filter(c => !c.demo); S.videos = S.videos.filter(v => !v.demo); S.expenses = S.expenses.filter(x => !x.demo); S.quotes = S.quotes.filter(q => !q.demo); S.demo = false;
+  S.settings.quoteNext = 1 + Math.max(0, ...S.quotes.map(q => q.no));
   S.settings.receiptNext = 1 + Math.max(0, ...S.contracts.flatMap(c => c.payments.map(p => p.receiptNo)));   // CAMBIO: los recibos de ejemplo no dejan huecos
 }
 
@@ -804,13 +916,14 @@ function amountWords(n) {
 // honorarios, obligaciones, naturaleza civil, confidencialidad, terminación, controversias, conformidad)
 // + cláusulas propias de cobro (anticipo, entrega protegida, mora, suspensión, revisiones, cancelación).
 // Un renglón = un párrafo (se separan con \n). OJO: el orden de las claves del doc no se toca (lo usa el hash).
-function buildContract(c, when) {
+function buildContract(c, when, mark) {
   const T = c.terms, S0 = S.settings, blank = '________', amt = +c.amount || 0, pct = T.advancePct, n = Math.max(1, +c.total || 1);
   const me = S0.fullName || S0.name || blank, meCI = S0.ci || blank, city = S0.city || 'La Paz', today = when || todayStr();
   const party = c.legalName || c.client, vid = n === 1 ? 'video' : 'videos';
+  const mk = (k, v) => mark ? `\uE000${k}\uE001${v}\uE002` : v;   // CAMBIO v5.2: con mark=true los datos de Checo salen marcados (solo para el editor)
   const cl = [], no = () => cl.length + 1, add = (h, ...lines) => cl.push([h, lines.filter(Boolean).join('\n')]);
   const sc = scheduleOf(c).map(i => `${i.label}: ${money(i.amount)}${i.due ? `, a más tardar el ${fmtDMY(i.due)}` : ', al momento de la entrega'}`).join('; ');
-  const meTxt = `${me}, mayor de edad, hábil por derecho, con C.I. ${meCI}, con domicilio en ${S0.address || blank}, quien actúa en ejercicio libre e independiente de su actividad`;
+  const meTxt = `${mk('name', me)}, mayor de edad, hábil por derecho, con C.I. ${mk('ci', meCI)}, con domicilio en ${mk('address', S0.address || blank)}, quien actúa en ejercicio libre e independiente de su actividad`;
   const clTxt = c.rep
     ? `${party}${c.ci ? `, con NIT/C.I. ${c.ci}` : ''}, representada en este acto por ${c.rep}, mayor de edad, hábil por derecho, con C.I. ${c.repCI || blank}, acreditando su personería mediante ${blank}, con domicilio en ${c.address || blank}`
     : `${party}, mayor de edad, hábil por derecho, con C.I./NIT ${c.ci || blank}, con domicilio en ${c.address || blank}`;
@@ -853,12 +966,12 @@ function buildContract(c, when) {
   add('CANCELACIÓN, TERMINACIÓN Y RESOLUCIÓN',
     `${no()}.1. Cancelación por EL CLIENTE: si EL CLIENTE cancela el contrato, lo notificará por escrito; el anticipo no se devuelve, el trabajo ya grabado o editado a esa fecha se cobra según el avance, y EL PRESTADOR puede retener el material hasta recibir ese pago.`,
     `${no()}.2. Resolución por incumplimiento: el incumplimiento grave y reiterado de las obligaciones esenciales por cualquiera de las partes faculta a la parte cumplidora a exigir la resolución del contrato, previa intimación escrita de subsanación en un plazo de diez (10) días hábiles.`);
-  add('SOLUCIÓN DE CONTROVERSIAS Y DOMICILIO', `Toda controversia derivada de la interpretación, ejecución o terminación de este contrato se resolverá primero por trato directo y conciliación entre las partes, dentro de los quince (15) días siguientes a la notificación de la controversia. Si no hay acuerdo, las partes se someten a los Juzgados Públicos en materia Civil y Comercial de la ciudad de ${city}, y señalan como domicilios legales los indicados en la cláusula PRIMERA.`);
+  add('SOLUCIÓN DE CONTROVERSIAS Y DOMICILIO', `Toda controversia derivada de la interpretación, ejecución o terminación de este contrato se resolverá primero por trato directo y conciliación entre las partes, dentro de los quince (15) días siguientes a la notificación de la controversia. Si no hay acuerdo, las partes se someten a los Juzgados Públicos en materia Civil y Comercial de la ciudad de ${mk('city', city)}, y señalan como domicilios legales los indicados en la cláusula PRIMERA.`);
   add('FIRMA ELECTRÓNICA', 'Las partes aceptan firmar este contrato de forma electrónica, con su firma dibujada en pantalla, y reconocen como prueba la fecha y hora registradas y el código de integridad del documento. Si lo desean, podrán además certificar sus firmas ante autoridad competente.');
   add('CONFORMIDAD Y ACEPTACIÓN', 'En señal de plena conformidad con todas y cada una de las cláusulas que anteceden, las partes suscriben este contrato sin que medie presión alguna, bajo un mismo tenor y para un solo efecto.');
   return {
     title: 'CONTRATO PRIVADO DE PRESTACIÓN DE SERVICIOS DE PRODUCCIÓN AUDIOVISUAL', client: party,
-    intro: `Conste por el presente documento privado de PRESTACIÓN DE SERVICIOS DE PRODUCCIÓN AUDIOVISUAL DE NATURALEZA CIVIL Y COMERCIAL, celebrado en ${city}, a ${longDate(today)}, que conforme a los Arts. 450, 519, 732 y siguientes del Código Civil Boliviano y disposiciones conexas del Código de Comercio tiene fuerza de ley entre las partes, suscrito al tenor de las siguientes cláusulas:`,
+    intro: `Conste por el presente documento privado de PRESTACIÓN DE SERVICIOS DE PRODUCCIÓN AUDIOVISUAL DE NATURALEZA CIVIL Y COMERCIAL, celebrado en ${mk('city', city)}, a ${longDate(today)}, que conforme a los Arts. 450, 519, 732 y siguientes del Código Civil Boliviano y disposiciones conexas del Código de Comercio tiene fuerza de ley entre las partes, suscrito al tenor de las siguientes cláusulas:`,
     clauses: cl.map((k, i) => ({ h: `${ORD[i]}: ${k[0]}`, p: k[1] })), dateText: `${city}, ${longDate(today)}`
   };
 }
@@ -901,18 +1014,32 @@ function sigBlock(doc, sg) {
 // Si Checo editó el texto a mano, ese texto manda; si no, se arma solo con los datos.
 function currentDoc(c) {
   const d = buildContract(c);
-  return c.docHtml ? { title: d.title, client: d.client, intro: '', clauses: [], dateText: d.dateText, html: cleanHtml(c.docHtml) } : d;
+  return c.docHtml ? { title: d.title, client: d.client, intro: '', clauses: [], dateText: d.dateText, html: meHtml(cleanHtml(c.docHtml)) } : d;
 }
 const paras = t => String(t || '').split('\n').map(x => `<p>${esc(x)}</p>`).join(''); // CAMBIO v5: un renglón = un párrafo
-const docToHtml = d => `<h1>${esc(d.title)}</h1><p>${esc(d.intro)}</p>${d.clauses.map(k => `<h3>${esc(k.h)}</h3>${paras(k.p)}`).join('')}`;
+const docToHtml = d => `<h1>${esc(d.title)}</h1><p>${esc(d.intro)}</p>${d.clauses.map(k => `<h3>${esc(k.h)}</h3>${paras(k.p)}`).join('')}`
+  .replace(/\uE000(\w+)\uE001([^\uE002]*)\uE002/g, (m, k, v) => `<span data-me="${k}">${v}</span>`);   // CAMBIO v5.2
+// CAMBIO v5.2: tus datos (nombre, C.I., domicilio, ciudad) se llenan solos con lo de Ajustes. edit=true: bloqueados en el editor; si no, texto normal.
+function meVals() { const s = S.settings, b = '________'; return { name: s.fullName || s.name || b, ci: s.ci || b, address: s.address || b, city: s.city || 'La Paz' }; }
+function meMissing() { const s = S.settings, m = []; if (!s.fullName) m.push('tu nombre completo'); if (!s.ci) m.push('tu C.I.'); if (!s.address) m.push('tu domicilio'); return m; }
+function meNotice() { const m = meMissing(); return m.length ? `<p class="hint-line noprint" style="padding:8px 22px 0;color:var(--warn)">Tus datos del contrato se llenan solos desde Ajustes. Te falta: ${m.join(', ')}. <a href="#ajustes" class="lnk" data-action="go-ajustes">Completar en Ajustes</a></p>` : ''; }
+function meHtml(html, edit) {
+  if (!html || html.indexOf('data-me') < 0) return html;
+  const box = document.createElement('div'), v = meVals(); box.innerHTML = html;
+  box.querySelectorAll('span[data-me]').forEach(sp => {
+    const t = v[sp.getAttribute('data-me')] || '';
+    if (edit) { sp.textContent = t; sp.setAttribute('contenteditable', 'false'); sp.setAttribute('title', 'Se llena solo con tus datos de Ajustes'); } else sp.replaceWith(document.createTextNode(t));
+  });
+  return box.innerHTML;
+}
 const docBodyHTML = doc => doc.html ? cleanHtml(doc.html) : `<h1>${esc(doc.title)}</h1><p>${esc(doc.intro)}</p>${doc.clauses.map(k => `<h3>${esc(k.h)}</h3>${paras(k.p)}`).join('')}`;
 function openDocEditor(c) {
   const tb = (cmd, label, val, title) => `<button type="button" class="btn sm" data-action="ed-cmd" data-cmd="${cmd}"${val ? ` data-val="${val}"` : ''} title="${title}" aria-label="${title}">${label}</button>`;
   openModal(`<div class="form docdlg">
     <div class="m-head noprint"><h2>Editar contrato</h2>${closeBtn}</div>
     <div class="edtool noprint" role="toolbar" aria-label="Formato del texto">${tb('bold', '<b>N</b>', '', 'Negrita')}${tb('italic', '<i>K</i>', '', 'Cursiva')}${tb('underline', '<u>S</u>', '', 'Subrayado')}<i class="vsep"></i>${tb('formatBlock', 'Título', 'h3', 'Convertir en título')}${tb('formatBlock', 'Texto', 'p', 'Texto normal')}<i class="vsep"></i>${tb('insertUnorderedList', '• Lista', '', 'Lista con viñetas')}${tb('insertOrderedList', '1. Lista', '', 'Lista numerada')}<i class="vsep"></i>${tb('justifyLeft', 'Izq.', '', 'Alinear a la izquierda')}${tb('justifyCenter', 'Centro', '', 'Centrar')}${tb('justifyFull', 'Justif.', '', 'Justificar')}<i class="vsep"></i>${tb('undo', '↶', '', 'Deshacer')}${tb('redo', '↷', '', 'Rehacer')}</div>
-    <div class="docscroll"><article class="paper"><div id="ced" class="ced" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Texto del contrato">${c.docHtml ? cleanHtml(c.docHtml) : docToHtml(buildContract(c))}</div></article></div>
-    <p class="hint-line noprint" style="padding:8px 22px 0">Escribe directo sobre el contrato. La fecha y las firmas se agregan solas al final. Los cálculos de mora usan las condiciones del contrato, no este texto.</p>
+    <div class="docscroll"><article class="paper"><div id="ced" class="ced" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Texto del contrato">${meHtml(c.docHtml ? cleanHtml(c.docHtml) : docToHtml(buildContract(c, undefined, true)), true)}</div></article></div>
+    <p class="hint-line noprint" style="padding:8px 22px 0">Escribe directo sobre el contrato. Tus datos (resaltados) se llenan solos desde Ajustes y no se editan aquí; cambia lo del cliente y el resto del texto como quieras. La fecha y las firmas se agregan solas al final. Los cálculos de mora usan las condiciones del contrato, no este texto.</p>
     <div class="m-foot noprint"><button type="button" class="btn ghost danger" data-action="ed-reset" data-id="${c.id}">Volver a la plantilla</button><span class="grow"></span><button type="button" class="btn ghost" data-action="view-contract" data-id="${c.id}">Cancelar</button><button type="button" class="btn primary" data-action="ed-save" data-id="${c.id}">Guardar texto</button></div>
   </div>`, 'wide', () => { try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { /* sin soporte */ } });
 }
@@ -920,6 +1047,7 @@ function openContractDoc(c) {
   const sg = c.sign, doc = sg ? sg.doc : currentDoc(c);
   openModal(`<div class="form docdlg">
     <div class="m-head noprint"><h2>${sg ? 'Contrato firmado' : 'Vista previa del contrato'}</h2>${closeBtn}</div>
+    ${sg ? '' : meNotice()}
     <div class="docscroll"><article class="paper">${sg ? '' : '<p class="draft">BORRADOR · SIN FIRMAR</p>'}${docBodyHTML(doc)}<p class="dt">${esc(doc.dateText)}</p>${sigBlock(doc, sg)}
       ${sg ? `<p class="fine">Firmado electrónicamente el ${esc(fmtTS(sg.at))}. Código de integridad (SHA-256): ${esc(sg.hash)}</p>` : ''}</article></div>
     <div class="m-foot noprint"><button type="button" class="btn ghost" data-action="hub" data-id="${c.id}" data-tab="contrato">Volver</button><span class="grow"></span>${sg ? `<button type="button" class="btn" data-action="verify" data-id="${c.id}">Verificar integridad</button>` : `<button type="button" class="btn" data-action="edit-doc" data-id="${c.id}">Editar texto</button><button type="button" class="btn" data-action="sign-contract" data-id="${c.id}">Firmar</button>`}<button type="button" class="btn primary" data-action="print">Imprimir o guardar PDF</button></div>
@@ -930,7 +1058,7 @@ function openReceipt(c, p) {
   const left = Math.max(0, r2((+c.amount || 0) - paidAfter(c, p))), concept = `Pago del contrato «${c.title || 'servicio de video'}»${p.note ? ` — ${p.note}` : ''}`;
   openModal(`<div class="form docdlg">
     <div class="m-head noprint"><h2>Recibo ${esc(recNo(p.receiptNo))}</h2>${closeBtn}</div>
-    <div class="docscroll"><article class="paper receipt"><div class="rhead"><div><h1>RECIBO</h1><p class="rno">${esc(recNo(p.receiptNo))}</p></div><div class="rbig">${esc(money(p.amount))}</div></div>
+    <div class="docscroll"><article class="paper receipt"><div class="rhead"><div><h1>RECIBO</h1><p class="rno">${esc(recNo(p.receiptNo))}</p>${S.settings.business ? `<p class="rbiz">${esc(S.settings.business)}</p>` : ''}</div><div class="rbig">${esc(money(p.amount))}</div></div>
       <dl><dt>Fecha</dt><dd>${esc(fmtDMY(p.date))}</dd><dt>Recibí de</dt><dd>${esc(c.legalName || c.client)}${c.ci ? ` · C.I./NIT ${esc(c.ci)}` : ''}</dd><dt>La suma de</dt><dd>${esc(amountWords(p.amount))}</dd>
       <dt>Por concepto de</dt><dd>${esc(concept)}</dd><dt>Forma de pago</dt><dd>${esc(p.method || '—')}</dd><dt>Saldo pendiente</dt><dd>${esc(money(left))}</dd></dl>
       <div class="sigs one"><div class="sig"><div class="sigimg">${S.settings.sig ? `<img src="${S.settings.sig}" alt="Firma">` : ''}</div><div class="sigline"></div><b>${esc(signerOf() || '________________')}</b><span>C.I. ${esc(S.settings.ci || '__________')}</span><span>Recibí conforme</span></div></div></article></div>
@@ -959,9 +1087,10 @@ function openHub(c, tab) {
       : '<div class="unsigned"><b>Sin firmar.</b> Mientras no esté firmado, los intereses y el resto de las condiciones no están pactados con el cliente.</div>'}
       <h3 class="h3">Condiciones ${signed ? '(las del contrato firmado)' : ''}</h3>
       <ul class="terms"><li>Anticipo: <b>${num(T.advancePct)}%</b> antes de grabar</li><li>Días de gracia: <b>${T.graceDays}</b></li><li>Interés por mora: <b>${num(T.lateRate)}% mensual</b></li><li>Pausa del trabajo tras <b>${T.suspendDays}</b> días de atraso</li><li>Revisiones incluidas: <b>${T.revisions}</b></li><li>Videos finales: <b>al pagar el 100%</b></li></ul>
-      ${!signed && c.docHtml ? '<p class="hint-line" style="color:var(--warn)">El texto del contrato está editado a mano: ya no se actualiza solo con los datos.</p>' : ''}
+      ${!signed && c.docHtml ? '<p class="hint-line" style="color:var(--warn)">El texto del contrato está editado a mano: tus datos se siguen llenando solos desde Ajustes, pero el resto ya no cambia con los datos del contrato.</p>' : ''}
       <div class="set-row"><button type="button" class="btn primary sm" data-action="view-contract" data-id="${c.id}">${signed ? 'Ver contrato firmado' : 'Ver y firmar contrato'}</button>
-      ${signed ? `<button type="button" class="btn sm danger" data-action="unsign" data-id="${c.id}">Quitar firmas</button>` : `<button type="button" class="btn sm" data-action="edit-doc" data-id="${c.id}">Editar texto</button><button type="button" class="btn sm" data-action="edit-terms" data-id="${c.id}">Cambiar condiciones</button>`}</div>
+      ${signed ? (SYNC.on ? '' : `<button type="button" class="btn sm danger" data-action="unsign" data-id="${c.id}">Quitar firmas</button>`) : `${SYNC.on ? `<button type="button" class="btn sm primary" data-action="send-link" data-id="${c.id}">Enviar link de firma</button>` : ''}<button type="button" class="btn sm" data-action="edit-doc" data-id="${c.id}">Editar texto</button><button type="button" class="btn sm" data-action="edit-terms" data-id="${c.id}">Cambiar condiciones</button>`}</div>
+      ${signed && SYNC.on ? '<p class="hint-line">Un contrato firmado ya no se modifica. Si algo cambia, se hace un anexo o un contrato nuevo.</p>' : ''}
       <p class="hint-line" style="margin-top:12px">Plantilla orientativa. Antes de usarla con clientes reales, que un abogado o notario la revise (sobre todo el interés por mora).</p>`;
   }
   openModal(`<div class="form hub"><div class="m-head"><div><h2>${esc(c.client)}</h2><p class="r-sub">${esc(c.title || 'Sin descripción')}</p></div>${closeBtn}</div>${tabs}<div class="hubbody">${body}</div>
@@ -977,7 +1106,7 @@ function openTermsForm(c) {
 function submitTerms(form) {
   const c = cOf(form.dataset.id); if (!c || c.sign) return;
   const f = new FormData(form), o = {}; ['advancePct', 'graceDays', 'lateRate', 'suspendDays', 'revisions'].forEach(k => { o[k] = f.get(k); });
-  c.terms = cleanTerms(o, c.terms); save(); render(); openHub(c, 'contrato'); toast(c.docHtml ? 'Condiciones guardadas. Ojo: el texto editado a mano no cambia solo.' : 'Condiciones guardadas');
+  c.terms = cleanTerms(o, c.terms); save(); render(); openHub(c, 'contrato'); toast(c.docHtml ? 'Condiciones guardadas. Ojo: el texto editado a mano no cambia solo (tus datos sí).' : 'Condiciones guardadas');
 }
 function openSignForm(c) {
   const S0 = S.settings;
@@ -1025,8 +1154,8 @@ function openMsg(title, text, phone, back, ctx) {
   UI.msgCtx = ctx || null;   // CAMBIO v4: al enviar un cobro se anota el aviso
   openModal(`<div class="form"><div class="m-head"><h2>${esc(title)}</h2>${closeBtn}</div>
     <div class="fields"><label class="f span2">Mensaje (puedes editarlo)<textarea id="msg-text" rows="9">${esc(text)}</textarea></label>
-    <p class="span2 hint-line">${phone ? '' : 'Este cliente no tiene teléfono guardado: WhatsApp te pedirá elegir el contacto. '}Si el botón no abre WhatsApp, copia el mensaje y pégalo en el chat.</p></div>
-    <div class="m-foot">${back === '__bulk' ? '<button type="button" class="btn ghost" data-action="bulk">Volver</button>' : `<button type="button" class="btn ghost" data-action="hub" data-id="${back}" data-tab="pagos">Volver</button>`}<span class="grow"></span><button type="button" class="btn" data-action="copy-msg">Copiar</button><button type="button" class="btn primary" data-action="wa-open" data-phone="${esc(phone || '')}">Abrir WhatsApp</button></div></div>`);
+    <p class="span2 hint-line">${phone ? '' : 'Este cliente no tiene teléfono guardado: WhatsApp te pedirá elegir el contacto. '}Si el botón no abre WhatsApp, copia el mensaje y pégalo en el chat.${ctx && ctx.qid ? ' Si quieres mandar también el PDF, guárdalo desde la cotización y adjúntalo en el chat.' : ''}</p></div>
+    <div class="m-foot">${back === '__bulk' ? '<button type="button" class="btn ghost" data-action="bulk">Volver</button>' : ctx && ctx.qid ? `<button type="button" class="btn ghost" data-action="view-quote" data-id="${ctx.qid}">Volver</button>` : `<button type="button" class="btn ghost" data-action="hub" data-id="${back}" data-tab="pagos">Volver</button>`}<span class="grow"></span><button type="button" class="btn" data-action="copy-msg">Copiar</button><button type="button" class="btn primary" data-action="wa-open" data-phone="${esc(phone || '')}">Abrir WhatsApp</button></div></div>`);
 }
 
 /* ---------- v4: cobranza por niveles, entrega protegida, cotizador y reporte mensual ---------- */
@@ -1050,6 +1179,7 @@ function bulkRows() {
 }
 function noteReminder() {
   const x = UI.msgCtx; if (!x) return; UI.msgCtx = null;
+  if (x.qid) { const q = qOf(x.qid); if (q && (q.status === 'borrador' || q.status === 'enviada')) { q.status = 'enviada'; q.sentAt = new Date().toISOString(); commit(); } return; }   // CAMBIO v10
   const c = cOf(x.cid); if (!c) return;
   c.reminders = (c.reminders || []).concat({ at: new Date().toISOString(), level: x.level }).slice(-20);
   commit();
@@ -1134,13 +1264,13 @@ function updateHold() {
 const qRowHTML = (l = {}) => `<div class="qrow"><input name="qn" value="${esc(l.name || '')}" placeholder="Tipo de video" maxlength="40" autocomplete="off" aria-label="Tipo de video"><label class="qf"><span>Cant.</span><input name="qq" type="number" min="0" max="99" step="1" inputmode="numeric" value="${l.qty == null ? 0 : l.qty}" aria-label="Cantidad"></label><label class="qf"><span>Precio c/u</span><input name="qp" type="number" min="0" step="any" inputmode="decimal" value="${l.price == null ? '' : l.price}" aria-label="Precio de cada uno"></label><button type="button" class="icon-btn" data-action="q-del" aria-label="Quitar fila">${svg('close', 16)}</button></div>`;
 function quoteRead(form) {
   const rows = [...form.querySelectorAll('.qrow')];
-  const lines = rows.map(r => ({ name: r.querySelector('[name=qn]').value.trim().slice(0, 40), qty: Math.min(99, Math.max(0, parseInt(r.querySelector('[name=qq]').value, 10) || 0)), price: Math.max(0, +r.querySelector('[name=qp]').value || 0) }));
+  const items = rows.map(r => ({ name: r.querySelector('[name=qn]').value.trim().slice(0, 40), qty: Math.min(99, Math.max(0, parseInt(r.querySelector('[name=qq]').value, 10) || 0)), price: r2(Math.min(1e7, Math.max(0, +r.querySelector('[name=qp]').value || 0))) }));
   const g = k => form.elements[k] ? form.elements[k].value : '';
-  return { lines, extra: Math.max(0, +g('extra') || 0), disc: Math.min(50, Math.max(0, +g('disc') || 0)), adv: Math.min(100, Math.max(0, +g('adv') || 0)) };
+  return { items, extra: Math.max(0, +g('extra') || 0), disc: Math.min(50, Math.max(0, +g('disc') || 0)), adv: Math.min(100, Math.max(0, +g('adv') || 0)) };
 }
 function quoteCalc(q) {
-  const sub = r2(q.lines.reduce((t, l) => t + l.qty * l.price, 0)), disc = r2(sub * q.disc / 100), total = r2(sub - disc + q.extra), adv = r2(total * q.adv / 100);
-  return { sub, disc, total, adv, rest: r2(total - adv), videos: q.lines.reduce((t, l) => t + l.qty, 0) };
+  const sub = r2(q.items.reduce((t, l) => t + l.qty * l.price, 0)), disc = r2(sub * q.disc / 100), total = r2(sub - disc + q.extra), adv = r2(total * q.adv / 100);
+  return { sub, disc, total, adv, rest: r2(total - adv), videos: q.items.reduce((t, l) => t + l.qty, 0) };
 }
 function quoteRefresh() {
   const form = $('#f-quote'); if (!form) return;
@@ -1149,53 +1279,103 @@ function quoteRefresh() {
   $('#q-sum').innerHTML = `<div class="qs"><span>Subtotal</span><b>${esc(money(K.sub))}</b></div>${K.disc ? `<div class="qs"><span>Descuento ${num(q.disc)}%</span><b>− ${esc(money(K.disc))}</b></div>` : ''}${q.extra ? `<div class="qs"><span>Costos extra</span><b>${esc(money(q.extra))}</b></div>` : ''}
     <div class="qs tot"><span>Total · ${K.videos} ${K.videos === 1 ? 'video' : 'videos'}</span><b>${esc(money(K.total))}</b></div><div class="qs"><span>Anticipo ${num(q.adv)}%</span><b>${esc(money(K.adv))}</b></div><div class="qs"><span>Saldo contra entrega</span><b>${esc(money(K.rest))}</b></div>`;
 }
-function quoteText(form) {
-  const q = quoteRead(form), K = quoteCalc(q), client = String(form.elements.client.value || '').trim();
-  const ls = q.lines.filter(l => l.qty > 0).map(l => `• ${l.qty} × ${l.name || 'Video'} — ${money(l.qty * l.price)}${l.qty > 1 ? ` (${money(l.price)} c/u)` : ''}`);
-  let t = `Cotización${client ? ' para ' + client : ''}\n\n${ls.join('\n') || '• (sin videos)'}`;
+const payLine = (q, K) => (q.adv > 0 ? `\nAnticipo (${num(q.adv)}%) para reservar la fecha de grabación: ${money(K.adv)}` : '') + (K.rest > 0 ? `\nSaldo contra entrega: ${money(K.rest)}` : '');
+function quoteText(q) {   // CAMBIO v10: sale de la cotización guardada
+  const K = quoteCalc(q), ls = q.items.map(l => `• ${l.qty} × ${l.name || 'Video'} — ${money(l.qty * l.price)}${l.qty > 1 ? ` (${money(l.price)} c/u)` : ''}`);
+  let t = `Cotización ${qNo(q)} para ${q.client}${q.title ? `\n${q.title}` : ''}\n\n${ls.join('\n')}`;
   if (K.disc) t += `\nDescuento ${num(q.disc)}%: − ${money(K.disc)}`;
   if (q.extra) t += `\nCostos extra: ${money(q.extra)}`;
-  t += `\n\nTOTAL: ${money(K.total)}\nAnticipo (${num(q.adv)}%) para reservar la fecha de grabación: ${money(K.adv)}\nSaldo contra entrega: ${money(K.rest)}`;
+  t += `\n\nTOTAL: ${money(K.total)}${payLine(q, K)}`;
+  if (q.deadline) t += `\nEntrega estimada: ${fmtDMY(q.deadline)}`;
+  if (q.notes) t += `\n\n${q.notes}`;
   return t;
 }
-function openQuote() {
-  const T = S.settings.terms, rows = S.settings.prices.map((p, i) => ({ name: p.name, qty: i === 0 ? 1 : 0, price: p.price }));
-  openModal(`<form id="f-quote" class="form"><div class="m-head"><h2>Cotizar</h2>${closeBtn}</div>
+function quoteMsg(q) {
+  const k = quoteKind(q), K = quoteCalc(q), until = fmtDMY(quoteUntil(q));
+  if (k === 'enviada') return `Hola ${q.client}, ¿pudiste revisar la cotización ${qNo(q)} por ${money(K.total)}? Vale hasta el ${until}. Si quieres cambiar algo, me dices y la ajustamos. ¡Gracias!`;
+  if (k === 'vencida') return `Hola ${q.client}, la cotización ${qNo(q)} por ${money(K.total)} venció el ${until}. Si todavía te interesa, me avisas y te la actualizo. ¡Gracias!`;
+  return `Hola ${q.client}, te paso lo que conversamos.\n\n${quoteText(q)}\n\nEsta cotización vale hasta el ${until}. Si estás de acuerdo, me confirmas y preparo el contrato. ¡Gracias!`;
+}
+function openQuote(q) {
+  const T = S.settings.terms, isNew = !q;
+  if (isNew) q = { client: '', title: '', phone: '', items: [], extra: 0, disc: 0, adv: T.advancePct, deadline: '', validDays: 15, notes: '' };
+  const have = new Set(q.items.map(l => l.name)), rows = q.items.concat(S.settings.prices.filter(p => !have.has(p.name)).map((p, i) => ({ name: p.name, qty: isNew && i === 0 ? 1 : 0, price: p.price })));
+  openModal(`<form id="f-quote" class="form" data-id="${isNew ? '' : q.id}"><div class="m-head"><h2>${isNew ? 'Nueva cotización' : `Editar ${qNo(q)}`}</h2>${closeBtn}</div>
     <div class="fields">
-      <label class="f span2">Cliente<input name="client" required maxlength="60" autocomplete="off" autofocus></label>
-      <label class="f span2">Trabajo (opcional)<input name="title" maxlength="120" placeholder="Si lo dejas vacío se arma solo con los videos" autocomplete="off"></label>
+      <label class="f span2">Cliente<input name="client" required maxlength="60" value="${esc(q.client)}" autocomplete="off" ${isNew ? 'autofocus' : ''}></label>
+      <label class="f span2">Trabajo (opcional)<input name="title" maxlength="120" value="${esc(q.title)}" placeholder="Si lo dejas vacío se arma solo con los videos" autocomplete="off"></label>
       <div class="f span2">Videos<div class="qhead"><span>Tipo</span><span>Cant.</span><span>Precio c/u</span><span></span></div><div id="q-rows">${rows.map(qRowHTML).join('')}</div><div><button type="button" class="btn sm" data-action="q-add">+ Agregar tipo</button></div></div>
-      <label class="f">Costos extra (${esc(S.settings.cur)})<input name="extra" type="number" min="0" step="any" inputmode="decimal" value="0"></label>
-      <label class="f">Descuento (%)<input name="disc" type="number" min="0" max="50" step="any" inputmode="decimal" value="0"></label>
-      <label class="f">Anticipo (%)<input name="adv" type="number" min="0" max="100" step="1" inputmode="numeric" value="${esc(T.advancePct)}"></label>
-      <label class="f">Fecha de entrega<input name="deadline" type="date"></label>
-      <label class="f span2">WhatsApp del cliente<input name="phone" type="tel" inputmode="tel" placeholder="Ej. 71234567" autocomplete="off"></label>
+      <label class="f">Costos extra (${esc(S.settings.cur)})<input name="extra" type="number" min="0" step="any" inputmode="decimal" value="${esc(q.extra)}"></label>
+      <label class="f">Descuento (%)<input name="disc" type="number" min="0" max="50" step="any" inputmode="decimal" value="${esc(q.disc)}"></label>
+      <label class="f">Anticipo (%)<input name="adv" type="number" min="0" max="100" step="any" inputmode="decimal" value="${esc(q.adv)}"></label>
+      <label class="f">Válida por (días)<input name="validDays" type="number" min="1" max="365" step="1" required inputmode="numeric" value="${esc(q.validDays)}"></label>
+      <label class="f">Entrega estimada<input name="deadline" type="date" value="${esc(q.deadline)}"></label>
+      <label class="f">WhatsApp del cliente<input name="phone" type="tel" inputmode="tel" value="${esc(q.phone)}" placeholder="Ej. 71234567" autocomplete="off"></label>
+      <label class="f span2">Nota para el cliente (opcional)<textarea name="notes" rows="2" maxlength="1000" placeholder="Ej. Incluye música libre y subtítulos">${esc(q.notes)}</textarea></label>
       <div class="span2 qsum" id="q-sum" aria-live="polite"></div>
-      <p class="span2 hint-line">Los precios de arriba son de ejemplo: cámbialos por los tuyos.</p>
-      <label class="check span2"><input type="checkbox" name="saveprices" checked> Guardar estos tipos y precios para la próxima cotización</label>
+      <label class="check span2"><input type="checkbox" name="saveprices" ${isNew ? 'checked' : ''}> Guardar estos tipos y precios para la próxima cotización</label>
     </div>
-    <div class="m-foot"><button type="button" class="btn ghost" data-action="close">Cancelar</button><span class="grow qtot" id="q-tot" aria-live="polite"></span><button type="button" class="btn" data-action="q-copy">Copiar cotización</button><button class="btn primary" type="submit">Crear contrato</button></div></form>`);
+    <div class="m-foot">${isNew ? '' : `<button type="button" class="btn ghost danger" data-action="del-quote" data-id="${q.id}">Eliminar</button>`}<span class="grow qtot" id="q-tot" aria-live="polite"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div></form>`);
   quoteRefresh();
 }
-function submitQuote(form) {
-  const f = new FormData(form), q = quoteRead(form), K = quoteCalc(q), client = String(f.get('client') || '').trim();
-  const lines = q.lines.filter(l => l.qty > 0).map(l => ({ ...l, name: l.name || 'Video' }));
+function submitQuote(form) {   // CAMBIO v10: guarda la cotización; el contrato se crea cuando el cliente acepta
+  const f = new FormData(form), r = quoteRead(form), v = k => String(f.get(k) || '').trim(), client = v('client');
+  const items = r.items.filter(l => l.qty > 0).map(l => ({ ...l, name: l.name || 'Video' })), old = qOf(form.dataset.id);
   if (!client) { toast('Escribe el nombre del cliente'); return; }
-  if (!lines.length) { toast('Pon al menos un video en la cotización'); return; }
-  if (K.total <= 0) { toast('El total es cero: revisa los precios'); return; }
-  if (S.demo) dropDemo();
-  const used = new Set(S.contracts.map(x => x.color));
-  const title = (String(f.get('title') || '').trim() || lines.map(l => `${l.qty} ${l.name}`).join(' + ')).slice(0, 120);
+  if (!items.length) { toast('Pon al menos un video en la cotización'); return; }
+  if (items.length > 20) { toast('Máximo 20 tipos de video por cotización'); return; }
+  if (quoteCalc({ ...r, items }).total <= 0) { toast('El total es cero: revisa los precios'); return; }
+  if (S.demo && !old) dropDemo();
+  const o = { ...r, items, client, title: v('title'), phone: v('phone').slice(0, 30), deadline: v('deadline'), validDays: f.get('validDays'), notes: v('notes') }, ids = new Set(S.contracts.map(c => c.id));
+  // Si cambia algo de una ya enviada, vuelve a borrador con fecha de hoy: el cliente todavía no vio la versión nueva.
+  let q;
+  if (old) {
+    q = cleanQuote({ ...old, ...o }, ids);
+    if ((JSON.stringify(q) !== JSON.stringify(old) || quoteKind(old) === 'vencida') && old.status !== 'aceptada') Object.assign(q, { status: 'borrador', sentAt: '', date: todayStr() });
+    S.quotes[S.quotes.indexOf(old)] = q;
+  } else { q = cleanQuote({ id: uid(), createdAt: Date.now(), no: S.settings.quoteNext++, date: todayStr(), status: 'borrador', ...o }, ids); S.quotes.push(q); }
+  if (f.get('saveprices')) { const p = cleanPrices(r.items.filter(l => l.name)); if (p.length) S.settings.prices = p; }
+  if (q.status === 'borrador') UI.qFilter = 'abiertas';
+  closeModal(); commit(); openQuoteDoc(q); toast(old && old.status !== 'borrador' && q.status === 'borrador' ? 'Guardada. Vuelve a enviarla: el cliente tiene la versión anterior.' : `${qNo(q)} guardada`);
+}
+function openQuoteDoc(q) {
+  const K = quoteCalc(q), k = quoteKind(q), c = cOf(q.contractId), st = S.settings, by = st.business || signerOf(), T = st.terms, pay = payLine(q, K).trim().split('\n').filter(Boolean);
+  const bar = c ? `<span>Ya es un contrato.</span><button type="button" class="btn sm primary" data-action="hub" data-id="${c.id}" data-tab="contrato">Ver contrato</button>`
+    : k === 'aceptada' ? `<span>El contrato ya no existe.</span><button type="button" class="btn sm primary" data-action="quote-yes" data-id="${q.id}">Crear contrato</button>`
+    : k === 'rechazada' ? `<button type="button" class="btn sm" data-action="quote-open" data-id="${q.id}">Volver a abrir</button>`
+    : `${k === 'borrador' ? `<button type="button" class="btn sm" data-action="quote-sent" data-id="${q.id}">Ya la envié</button>` : ''}<button type="button" class="btn sm" data-action="quote-no" data-id="${q.id}">No aceptó</button><button type="button" class="btn sm ${k === 'borrador' ? '' : 'primary'}" data-action="quote-yes" data-id="${q.id}">Aceptó: crear contrato</button>`;
+  const row = (a, b, cls = '') => `<tr class="${cls}"><td colspan="3">${a}</td><td class="n">${esc(b)}</td></tr>`;
+  openModal(`<div class="form docdlg">
+    <div class="m-head noprint"><h2>${qNo(q)}</h2>${closeBtn}</div>
+    <div class="qbar noprint">${quotePill(q)}<span class="grow"></span>${bar}</div>
+    <div class="docscroll"><article class="paper receipt quote"><div class="rhead"><div><h1>COTIZACIÓN</h1><p class="rno">${qNo(q)}</p>${by ? `<p class="rbiz">${esc(by)}</p>` : ''}</div><div class="rbig">${esc(money(K.total))}</div></div>
+      <dl><dt>Para</dt><dd>${esc(q.client)}</dd>${q.title ? `<dt>Trabajo</dt><dd>${esc(q.title)}</dd>` : ''}<dt>Fecha</dt><dd>${esc(fmtDMY(q.date))}</dd><dt>Vale hasta</dt><dd>${esc(fmtDMY(quoteUntil(q)))}</dd>${q.deadline ? `<dt>Entrega estimada</dt><dd>${esc(fmtDMY(q.deadline))}</dd>` : ''}</dl>
+      <table class="rtab"><thead><tr><th>Detalle</th><th class="n">Cant.</th><th class="n">Precio c/u</th><th class="n">Total</th></tr></thead><tbody>${q.items.map(l => `<tr><td>${esc(l.name || 'Video')}</td><td class="n">${l.qty}</td><td class="n">${esc(money(l.price))}</td><td class="n">${esc(money(l.qty * l.price))}</td></tr>`).join('')}
+        ${K.disc ? row(`Descuento ${num(q.disc)}%`, '− ' + money(K.disc)) : ''}${q.extra ? row('Costos extra', money(q.extra)) : ''}${row('TOTAL', money(K.total), 'tot')}</tbody></table>
+      <h3>FORMA DE PAGO</h3>${pay.map(p => `<p>${esc(p)}</p>`).join('')}
+      <h3>CONDICIONES</h3><p>Incluye ${T.revisions} ${T.revisions === 1 ? 'ronda' : 'rondas'} de cambios por video. Los videos finales se entregan al completar el pago.</p>${q.notes ? `<p class="qnote">${esc(q.notes)}</p>` : ''}
+      <p class="qfine">Esta cotización no es una factura ni un contrato.</p></article></div>
+    <div class="m-foot noprint">${c ? '' : `<button type="button" class="btn ghost" data-action="edit-quote" data-id="${q.id}">Editar</button>`}<button type="button" class="btn ghost" data-action="quote-dup" data-id="${q.id}">Duplicar</button><span class="grow"></span>${k === 'aceptada' || k === 'rechazada' ? '' : `<button type="button" class="btn ${k === 'borrador' ? 'primary' : ''}" data-action="quote-wa" data-id="${q.id}">${k === 'borrador' ? 'Enviar por WhatsApp' : 'Recordar por WhatsApp'}</button>`}<button type="button" class="btn ${k === 'borrador' ? '' : 'primary'}" data-action="print">Imprimir o guardar PDF</button></div>
+  </div>`, 'wide');
+}
+function quoteToContract(q) {
+  const had = cOf(q.contractId); if (had) { openHub(had, 'contrato'); return; }
+  const K = quoteCalc(q), used = new Set(S.contracts.map(x => x.color)), demo = q.demo ? { demo: true } : {};
   const c = {
-    id: uid(), createdAt: Date.now(), client, title, total: Math.max(1, K.videos), status: 'activo', amount: K.total, paid: 0, deadline: f.get('deadline') || '',
-    color: COLORS.find(k => !used.has(k)) || COLORS[S.contracts.length % COLORS.length], notes: quoteText(form), phone: String(f.get('phone') || '').trim().slice(0, 30), ci: '', startDate: todayStr(),
-    legalName: '', rep: '', repCI: '', address: '', docHtml: '', terms: { ...S.settings.terms, advancePct: q.adv }, payments: [], sign: null, reminders: []
+    id: uid(), createdAt: Date.now(), client: q.client, title: quoteName(q).slice(0, 120), total: Math.max(1, K.videos), status: 'activo', amount: K.total, paid: 0, deadline: q.deadline >= todayStr() ? q.deadline : '',
+    color: COLORS.find(k => !used.has(k)) || COLORS[S.contracts.length % COLORS.length], notes: quoteText(q), phone: q.phone, ci: '', startDate: todayStr(),
+    legalName: '', rep: '', repCI: '', address: '', docHtml: '', terms: { ...S.settings.terms, advancePct: q.adv }, payments: [], sign: null, reminders: [], ...demo
   };
   S.contracts.push(c);
   let n = 0;
-  lines.forEach(l => { for (let j = 1; j <= l.qty; j++) { n++; S.videos.push({ id: uid(), createdAt: Date.now() + n, contractId: c.id, title: l.qty > 1 ? `${l.name} ${j}` : l.name, stage: 'guion', date: '', start: '', end: '', place: '', notes: '', delivery: 'none' }); } });
-  if (f.get('saveprices')) { const p = cleanPrices(q.lines.filter(l => l.name).map(l => ({ name: l.name, price: l.price }))); if (p.length) S.settings.prices = p; }
-  closeModal(); commit(); toast('Contrato creado desde la cotización'); openHub(c, 'contrato');
+  q.items.forEach(l => { for (let j = 1; j <= l.qty; j++) { n++; S.videos.push({ id: uid(), createdAt: Date.now() + n, contractId: c.id, title: l.qty > 1 ? `${l.name} ${j}` : l.name, stage: 'guion', date: '', start: '', end: '', place: '', notes: '', delivery: 'none', ...demo }); } });
+  q.status = 'aceptada'; q.contractId = c.id;
+  closeModal(); commit(); toast('¡Aceptada! El contrato ya está creado y lleno'); openHub(c, 'contrato');
+}
+function setQuote(id, status, msg) {
+  const q = qOf(id); if (!q) return; const prev = { status: q.status, sentAt: q.sentAt };
+  q.status = status; if (status === 'enviada' && !q.sentAt) q.sentAt = new Date().toISOString();
+  closeModal(); commit(); toast(msg, 'Deshacer', () => { const x = qOf(id); if (x) { Object.assign(x, prev); commit(); } });
 }
 
 /* ----- reporte mensual ----- */
@@ -1222,7 +1402,7 @@ function openReport() {
   const cr = R.cats.map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(money(v))}</td></tr>`).join('');
   openModal(`<div class="form docdlg"><div class="m-head noprint"><h2>Reporte del mes</h2>${closeBtn}</div>
     <div class="tabsel noprint"><div class="nav-group"><button type="button" class="icon-btn" data-action="r-prev" aria-label="Mes anterior">${svg('prev', 18)}</button><b class="rmonth">${esc(monthLabel(key))}</b><button type="button" class="icon-btn" data-action="r-next" aria-label="Mes siguiente">${svg('next', 18)}</button></div></div>
-    <div class="docscroll"><article class="paper rep"><h1>REPORTE MENSUAL · ${esc(monthLabel(key).toUpperCase())}</h1><p class="rsub">${esc(who)} · generado el ${esc(fmtDMY(todayStr()))}</p>
+    <div class="docscroll"><article class="paper rep"><h1>REPORTE MENSUAL · ${esc(monthLabel(key).toUpperCase())}</h1><p class="rsub">${S.settings.business ? esc(S.settings.business) + ' · ' : ''}${esc(who)} · generado el ${esc(fmtDMY(todayStr()))}</p>
       <div class="rkpi"><div><span>Cobrado</span><b>${esc(money(R.cob))}</b></div><div><span>Gastos</span><b>${esc(money(R.gas))}</b></div><div><span>Ganancia real</span><b class="${R.gan < 0 ? 'neg' : ''}">${esc(money(R.gan))}</b></div><div><span>Falta cobrar hoy</span><b>${esc(money(R.pend))}</b></div></div>
       <h3>POR CONTRATO</h3>${tr ? `<table class="rtab"><thead><tr><th>Cliente</th><th class="n">Cobrado</th><th class="n">Gastos</th><th class="n">Ganancia</th><th class="n">Falta cobrar</th></tr></thead><tbody>${tr}</tbody></table>` : '<p>Sin movimientos este mes.</p>'}
       <h3>GASTOS POR CATEGORÍA</h3>${cr ? `<table class="rtab"><tbody>${cr}</tbody></table>` : '<p>Sin gastos este mes.</p>'}
@@ -1307,6 +1487,7 @@ const A = {
   'g-today': () => { UI.gMonth = todayStr().slice(0, 7) + '-01'; render(); },
   'g-filter': el => { UI.gContract = el.dataset.id; render(); },
   'new-contract': () => { closeModal(); openContractForm(); },
+  'go-ajustes': () => { closeModal(); location.hash = '#ajustes'; },   // CAMBIO v5.2
   'edit-contract': el => { const c = cOf(el.dataset.id); if (c) { closeModal(); openContractForm(c); } },
   pay: el => { const c = cOf(el.dataset.id); if (c) openPayForm(c); },
   // CAMBIO v3: cobros, recibos, contrato y firma
@@ -1317,10 +1498,20 @@ const A = {
   'del-payment': el => { const cid = el.dataset.contract, id = el.dataset.id; closeModal(); withUndo('Cobro eliminado', () => { const c = cOf(cid); if (c) { c.payments = c.payments.filter(p => p.id !== id); syncPaid(c); } }); },
   'msg-collect': el => { const c = cOf(el.dataset.id); if (c) openMsg(`Mensaje de cobro (${LEVEL_TXT[reminderLevel(c) || 1].toLowerCase()})`, collectMsg(c), c.phone, el.dataset.bulk ? '__bulk' : c.id, { cid: c.id, level: reminderLevel(c) || 1 }); },
   bulk: () => openBulk(),
-  quote: () => openQuote(),
+  quote: () => { closeModal(); openQuote(); },
+  // CAMBIO v10: cotizaciones guardadas
+  'q-filter': el => { UI.qFilter = el.dataset.id; render(); },
+  'view-quote': el => { const q = qOf(el.dataset.id); if (q) openQuoteDoc(q); },
+  'edit-quote': el => { const q = qOf(el.dataset.id); if (q && !cOf(q.contractId)) { closeModal(); openQuote(q); } },
+  'quote-wa': el => { const q = qOf(el.dataset.id); if (q) openMsg(quoteKind(q) === 'borrador' ? 'Enviar cotización' : 'Recordar cotización', quoteMsg(q), q.phone, '', { qid: q.id }); },
+  'quote-yes': el => { const q = qOf(el.dataset.id); if (q) quoteToContract(q); },
+  'quote-no': el => setQuote(el.dataset.id, 'rechazada', 'Marcada como no aceptada'),
+  'quote-sent': el => setQuote(el.dataset.id, 'enviada', 'Marcada como enviada. Si no responde en 3 días, te aviso en Hoy.'),
+  'quote-open': el => { const q = qOf(el.dataset.id); if (q) setQuote(q.id, q.sentAt ? 'enviada' : 'borrador', 'La cotización volvió a la lista de abiertas'); },
+  'quote-dup': el => { const q = qOf(el.dataset.id); if (!q) return; const x = cleanQuote({ ...q, id: uid(), createdAt: Date.now(), no: S.settings.quoteNext++, date: todayStr(), status: 'borrador', sentAt: '', contractId: '', deadline: q.deadline >= todayStr() ? q.deadline : '' }, new Set()); S.quotes.push(x); UI.qFilter = 'abiertas'; closeModal(); commit(); openQuote(x); toast(`Copia creada: ${qNo(x)}`); },
+  'del-quote': el => { const id = el.dataset.id; closeModal(); withUndo('Cotización eliminada', () => { S.quotes = S.quotes.filter(q => q.id !== id); }); },
   'q-add': () => { $('#q-rows').insertAdjacentHTML('beforeend', qRowHTML({ qty: 0 })); const r = $$('#q-rows .qrow'); r[r.length - 1].querySelector('input').focus(); quoteRefresh(); },
   'q-del': el => { const rows = $$('#q-rows .qrow'); if (rows.length > 1) { el.closest('.qrow').remove(); quoteRefresh(); } else toast('Deja al menos un tipo de video'); },
-  'q-copy': () => { const f = $('#f-quote'); if (f) copyText(quoteText(f)); },
   delivery: el => { const c = cOf(el.dataset.id); if (c) openDelivery(c); },
   'set-deliv': el => { const v = vOf(el.dataset.id); if (!v) return; if (setDeliv(v, el.dataset.d)) { const c = cOf(v.contractId); if (c) openDelivery(c, true); } },
   report: () => openReport(),
@@ -1354,7 +1545,7 @@ const A = {
   'my-sig': () => openMySig(),
   'my-sig-del': () => { S.settings.sig = ''; commit(); toast('Firma quitada'); },
   'del-video': el => { const id = el.dataset.id; closeModal(); withUndo('Video eliminado', () => { S.videos = S.videos.filter(v => v.id !== id); }); },
-  'del-contract': el => { const id = el.dataset.id; closeModal(); withUndo('Contrato eliminado. Sus gastos pasan a Generales.', () => { S.contracts = S.contracts.filter(c => c.id !== id); S.videos = S.videos.filter(v => v.contractId !== id); S.expenses.forEach(x => { if (x.contractId === id) x.contractId = ''; }); }); },
+  'del-contract': el => { const id = el.dataset.id; if (SYNC.on && cOf(id) && cOf(id).sign) { toast('Un contrato firmado no se puede eliminar'); return; } closeModal(); withUndo('Contrato eliminado. Sus gastos pasan a Generales.', () => { S.contracts = S.contracts.filter(c => c.id !== id); S.videos = S.videos.filter(v => v.contractId !== id); S.expenses.forEach(x => { if (x.contractId === id) x.contractId = ''; }); S.quotes.forEach(q => { if (q.contractId === id) q.contractId = ''; }); }); },
   'mark-rec': el => { const v = vOf(el.dataset.id); if (v) { closeModal(); patchVideo(v.id, { stage: 'editar' }, `“${v.title}” marcado como grabado`); } },
   advance: el => { const v = vOf(el.dataset.id), n = v && nextStage(v.stage); if (n) patchVideo(v.id, { stage: n }, `Movido a ${stageLabel(n)}`); },
   'sel-day': el => { UI.sel = el.dataset.date; render(); },
@@ -1364,8 +1555,10 @@ const A = {
   'cal-filter': el => { UI.calContract = el.dataset.id; render(); },
   'v-filter': el => { UI.vFilter = el.dataset.id; render(); },
   'c-filter': el => { UI.cFilter = el.dataset.id; render(); },
+  'demo-reset': () => { S = demoState(); commit(); toast('Demo reiniciada'); },
+  'demo-out': () => { lsSet('checorec.demo.in', null); lsSet(LS_KEY, null); S = null; showLogin(); },
   'clear-demo': () => withUndo('Ejemplos borrados. Todo listo para tus contratos.', dropDemo),
-  'load-demo': () => { S = demoState(); commit(); toast('Datos de ejemplo cargados'); },
+  'load-demo': () => { if (SYNC.on) { toast('Con servidor no se guardan datos de ejemplo'); return; } S = demoState(); commit(); toast('Datos de ejemplo cargados'); },
   wipe: () => withUndo('Todo borrado', () => { const keep = S.settings; S = fresh(); S.settings = keep; }),
   'set-theme': el => { S.settings.theme = ['auto', 'light', 'dark'].includes(el.dataset.t) ? el.dataset.t : 'auto'; commit(); },
   'toggle-theme': () => { S.settings.theme = isDark() ? 'light' : 'dark'; commit(); },
@@ -1387,8 +1580,10 @@ const A = {
   'backup-import': () => importText($('#backup').value)
 };
 function importText(txt) {
+  toast('En la demo no se importan respaldos'); return;   // DEMO: así no entran datos reales
+  if (!S) return;
   let n = null;
-  try { const raw = JSON.parse(txt); if (raw && Array.isArray(raw.contracts) && Array.isArray(raw.videos)) n = normalize(raw); } catch (e) { /* texto inválido */ }
+  try { const raw = JSON.parse(txt); if (raw && Array.isArray(raw.contracts) && Array.isArray(raw.videos)) n = normalize(Array.isArray(raw.quotes) ? raw : { ...raw, quotes: S.quotes, settings: { ...raw.settings, quoteNext: S.settings.quoteNext } }); } catch (e) { /* texto inválido */ }
   if (!n) { toast('Ese texto no es un respaldo válido'); return; }
   const snap = JSON.stringify(S); S = n; commit();
   toast('Respaldo importado', 'Deshacer', () => { S = normalize(JSON.parse(snap)); commit(); });
@@ -1423,7 +1618,9 @@ document.addEventListener('input', e => { if (e.target.closest('#f-video')) { up
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'deliv-force') UI.force = t.checked;
-  else if (t.id === 'set-name') { S.settings.name = t.value.trim() || 'Checo'; save(); $$('.bn').forEach(el => { el.textContent = S.settings.name; }); }
+  else if (t.id === 'set-name') { S.settings.name = t.value.trim() || 'Checo'; save(); paintMe(); }
+  else if (t.id === 'set-business') { S.settings.business = t.value.trim().slice(0, 60); save(); paintMe(); }
+  else if (t.id === 'set-photo') { if (t.files && t.files[0]) loadPhoto(t.files[0]); t.value = ''; }
   else if (t.id === 'set-cur') { S.settings.cur = t.value; save(); }
   else if (t.id === 'set-fullname' || t.id === 'set-ci' || t.id === 'set-city' || t.id === 'set-address') { S.settings[{ 'set-fullname': 'fullName', 'set-ci': 'ci', 'set-city': 'city', 'set-address': 'address' }[t.id]] = t.value.trim().slice(0, 80); save(); }
   else if (t.dataset && t.dataset.term) { S.settings.terms = cleanTerms({ ...S.settings.terms, [t.dataset.term]: t.value }, S.settings.terms); t.value = S.settings.terms[t.dataset.term]; save(); }
@@ -1433,7 +1630,7 @@ document.addEventListener('change', e => {
   } else if (t.closest('#f-video')) updateHint();
 });
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); if (SYNC.on) pull(true); } });
 
 /* ---------- arrastrar y soltar (mouse y táctil) ---------- */
 const D = { el: null, pending: false, active: false, touch: false, x: 0, y: 0, sx: 0, sy: 0, type: '', id: '', ghost: null, over: null, t: 0, raf: 0, off: { x: 0, y: 0 } };
@@ -1512,13 +1709,371 @@ function dropOn(type, id, target) {
   else if (kind === 'tray' && v.date) patchVideo(id, { date: '' }, `“${v.title}” quitado del calendario`);
 }
 
+/* ---------- servidor (CAMBIO v6) ---------- */
+/* Con window.CHECO_API (config.js) los datos viven en Laravel + PostgreSQL: login, guardado automático con número de versión (_rev),
+   copia en este navegador para trabajar sin internet, y link de firma para el cliente. Sin CHECO_API, nada de esto se usa. */
+const K_TOKEN = 'checorec.token', K_REV = 'checorec.rev', K_DIRTY = 'checorec.dirty', K_USER = 'checorec.user', K_ASKED = 'checorec.srv.asked', K_UNAME = 'checorec.uname', K_SEEN = 'checorec.support.seen';
+const SYNC = { on: !!API, token: '', rev: 0, dirty: false, busy: false, blocked: false, edits: 0, state: 'idle', user: '', uname: '', me: null, reto: null, t: 0, n: 0, fastUntil: 0, timer: 0, pending: null };
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* sin almacenamiento */ } };
+const canon = o => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((a, x) => { a[x] = v[x]; return a; }, {}) : v);
+
+async function api() { throw { status: 0, message: 'Esta es una demo: no se conecta a ningún servidor.' }; }   // DEMO
+
+const SRV_TXT = { idle: 'Conectado al servidor', ok: 'Guardado en el servidor', saving: 'Guardando…', offline: 'Sin conexión: tus cambios quedan aquí y se suben al volver', error: 'No se pudo guardar', conflict: 'Hay cambios más nuevos en el servidor' };
+const statusText = () => (SYNC.state === 'error' && SYNC.msg) ? `No se pudo guardar: ${SYNC.msg}` : SRV_TXT[SYNC.state] || '';
+function setStatus(st, msg) {
+  SYNC.state = st; SYNC.msg = msg || '';
+  const n = $('#side-note'); if (n) n.textContent = statusText();
+  const d = $('#srvdot'); if (d) { d.hidden = false; d.dataset.s = st; d.title = statusText(); }
+  const b = $('#srv-box'); if (b) b.innerHTML = srvBox();
+}
+function srvBox() {
+  return `<p class="r-sub">Sesión: <b>${esc(SYNC.user || '—')}</b></p>
+    <p class="srv-line"><span class="srvdot" data-s="${SYNC.state}"></span><span>${esc(statusText())}</span></p>
+    <div class="set-row"><button type="button" class="btn sm" data-action="srv-push">Guardar ahora</button><button type="button" class="btn sm" data-action="srv-pull">Traer lo del servidor</button><button type="button" class="btn sm danger" data-action="logout">Cerrar sesión</button></div>
+    <p class="hint-line">Servidor: ${esc(API)}</p>`;
+}
+function accBox() {   // CAMBIO v8: con qué entra
+  const row = (k, v, act, b) => `<div class="acc-row"><span><small>${k}</small><b>${v}</b></span><button type="button" class="btn sm" data-action="${act}">${b}</button></div>`;
+  return row('Usuario', esc(SYNC.uname || 'Sin usuario'), 'acc-email', SYNC.uname ? 'Cambiar' : 'Crear') + row('Correo', esc(SYNC.user || '—'), 'acc-email', 'Cambiar') + row('Contraseña', '••••••••••', 'acc-pass', 'Cambiar')
+    + (SYNC.me ? row('Verificación en dos pasos', SYNC.me.twoFactor ? 'Activada' : 'Desactivada', SYNC.me.twoFactor ? 'tfa-off' : 'tfa-on', SYNC.me.twoFactor ? 'Quitar' : 'Activar') + supportList() : '');
+}
+/* CAMBIO v9: lo que ArezDev hizo en la cuenta, siempre a la vista */
+const SUPPORT = { provisional: 'ArezDev puso una contraseña provisional', suspender: 'ArezDev suspendió la cuenta', reactivar: 'ArezDev reactivó la cuenta', cerrar_sesiones: 'ArezDev cerró tus sesiones', quitar_2fa: 'ArezDev quitó los dos pasos' };
+function supportList() {
+  const a = (SYNC.me && SYNC.me.support) || []; if (!a.length) return '';
+  return `<div class="support"><small>Cambios hechos por ArezDev en tu cuenta</small><ul>${a.map(x => `<li>${esc(SUPPORT[x.action] || x.action)} · ${esc(fmtTS(x.at))}</li>`).join('')}</ul></div>`;
+}
+function checkSupport() {   // aviso una vez por cada cambio nuevo
+  const a = (SYNC.me && SYNC.me.support) || [], last = a.length ? a[0].id : 0, seen = +lsGet(K_SEEN) || 0;
+  if (!last || last <= seen || $('#dlg').open) return;
+  lsSet(K_SEEN, String(last));
+  openModal(`<div class="form"><div class="m-head"><h2>Cambios en tu cuenta</h2>${closeBtn}</div>
+    <ul class="supl">${a.filter(x => x.id > seen).map(x => `<li>${esc(SUPPORT[x.action] || x.action)}<small>${esc(fmtTS(x.at))}</small></li>`).join('')}</ul>
+    <p class="hint-line">Si no lo pediste, escríbele a ArezDev y cambia tu contraseña. Esto queda guardado en Ajustes → Mi cuenta.</p>
+    <div class="m-foot"><span class="grow"></span><button type="button" class="btn primary" data-action="close">Entendido</button></div></div>`);
+}
+/* CAMBIO v9: activar y quitar los dos pasos */
+function openTfa(on) {
+  openModal(`<form id="${on ? 'f-tfa' : 'f-tfa-off'}" class="form"><div class="m-head"><h2>${on ? 'Activar dos pasos' : 'Quitar dos pasos'}</h2>${closeBtn}</div><div class="fields">
+    <p class="r-sub span2">${on ? 'Además de tu contraseña, te pedirá un código que cambia cada 30 segundos en tu celular. Necesitas Google Authenticator o una app parecida.' : 'Tu cuenta quedará protegida solo por la contraseña.'}</p>
+    <label class="f span2">Tu contraseña<input name="current" type="password" required autocomplete="current-password" autofocus></label>
+    ${on ? '' : '<label class="f span2">Código de tu app o de respaldo<input name="code" required maxlength="30" autocomplete="one-time-code" autocapitalize="characters"></label>'}
+    <p class="login-msg span2" role="alert"></p></div>
+    <div class="m-foot"><span class="grow"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">${on ? 'Continuar' : 'Quitar'}</button></div></form>`);
+}
+async function submitTfa(f) {
+  const btn = f.querySelector('button[type=submit]'), msg = f.querySelector('.login-msg'); msg.textContent = ''; btn.disabled = true;
+  try {
+    if (f.id === 'f-tfa') {
+      const r = await api('POST', '/api/me/2fa', { current_password: f.current.value });
+      openModal(`<form id="f-tfa-ok" class="form"><div class="m-head"><h2>Escanea el código</h2>${closeBtn}</div><div class="fields">
+        <div class="qr span2">${qrSVG(r.uri)}</div>
+        <p class="r-sub span2">¿Estás en el mismo celular? <a href="${esc(r.uri)}">Ábrelo en tu app</a> o escribe esta clave:</p>
+        <code class="tfa-key span2">${esc(r.secret.replace(/(.{4})/g, '$1 ').trim())}</code>
+        <label class="f span2">Código de 6 números que te sale<input name="code" required maxlength="10" inputmode="numeric" autocomplete="one-time-code"></label>
+        <p class="login-msg span2" role="alert"></p></div>
+        <div class="m-foot"><span class="grow"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">Activar</button></div></form>`);
+    } else if (f.id === 'f-tfa-ok') {
+      const r = await api('POST', '/api/me/2fa/confirmar', { code: f.code.value }); setMe(r.user);
+      openModal(`<div class="form"><div class="m-head"><h2>Guarda estos códigos</h2></div>
+        <p class="r-sub">Si pierdes el celular, cada uno te deja entrar una vez. No se vuelven a mostrar: anótalos en papel.</p>
+        <pre class="tfa-codes" id="tfa-codes">${r.recovery.map(esc).join('\n')}</pre>
+        <div class="m-foot"><button type="button" class="btn" data-action="tfa-copy">Copiar</button><span class="grow"></span><button type="button" class="btn primary" data-action="close">Ya los guardé</button></div></div>`);
+    } else { setMe(await api('POST', '/api/me/2fa/quitar', { current_password: f.current.value, code: f.code.value })); closeModal(); toast('Dos pasos desactivados'); }
+  } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+}
+function setMe(u) {
+  SYNC.me = u; SYNC.user = u.email || ''; SYNC.uname = u.username || ''; lsSet(K_USER, SYNC.user); lsSet(K_UNAME, SYNC.uname || null);
+  [['#acc-box', accBox], ['#srv-box', srvBox]].forEach(([q, f]) => { const b = $(q); if (b) b.innerHTML = f(); });
+}
+function setRev(r) { SYNC.rev = +r || 0; lsSet(K_REV, String(SYNC.rev)); }
+function setDirty(v) { SYNC.dirty = v; lsSet(K_DIRTY, v ? '1' : null); }
+
+/* ---- guardar ---- */
+function touch() {
+  if (!SYNC.on || !SYNC.token || !S) return;
+  SYNC.edits++; setDirty(true); SYNC.blocked = false;
+  setStatus('saving'); clearTimeout(SYNC.t); SYNC.t = setTimeout(push, 700);
+}
+async function push() {
+  clearTimeout(SYNC.t);
+  if (!SYNC.on || !SYNC.token || !S || SYNC.busy || !SYNC.dirty || SYNC.blocked || SYNC.tmp) return;
+  SYNC.busy = true; const stamp = SYNC.edits; setStatus('saving');
+  try {
+    const r = await api('PUT', '/api/state', { ...S, demo: false, _rev: SYNC.rev });
+    setRev(r._rev);
+    if (SYNC.edits === stamp) {   // nadie cambió nada mientras se guardaba
+      setDirty(false);
+      const n = normalize(r);
+      if (canon(n) !== canon(S)) { S = n; saveLocal(); render(); }
+      setStatus('ok');
+    }
+    const w = r._warnings || [];
+    if (w.length) toast(w[0].message || 'El servidor ajustó algo al guardar');
+  } catch (e) {
+    if (e.status === 0) setStatus('offline');
+    else if (e.status === 401) { /* api() ya mandó al login */ }
+    else if (e.status === 409 && e.data && e.data.rev != null) showConflict();
+    else { SYNC.blocked = true; setStatus('error', e.message); toast(e.message); }
+  } finally {
+    SYNC.busy = false;
+    if (SYNC.dirty && !SYNC.blocked && SYNC.state !== 'offline' && SYNC.token) { clearTimeout(SYNC.t); SYNC.t = setTimeout(push, 300); }
+  }
+}
+async function flush() {   // espera a que lo último quede guardado (para crear el link de firma)
+  for (let i = 0; i < 40 && SYNC.dirty; i++) {
+    if (SYNC.blocked || SYNC.state === 'offline' || !SYNC.token) return false;
+    if (!SYNC.busy) await push();
+    else await new Promise(r => setTimeout(r, 150));
+  }
+  return !SYNC.dirty;
+}
+
+/* ---- traer ---- */
+function signedIds(st) { return new Set((st.contracts || []).filter(c => c.sign).map(c => c.id)); }
+function applyServer(r, quiet) {
+  const before = S ? signedIds(S) : new Set(), n = normalize(r);
+  S = n; setRev(r._rev); setDirty(false); saveLocal(); render();
+  if (!quiet) n.contracts.filter(c => c.sign && !before.has(c.id)).forEach(c => {
+    toast(`${c.client} firmó el contrato`);
+    if (UI.linkFor === c.id && $('#dlg').open) { UI.linkFor = ''; openHub(c, 'contrato'); }
+  });
+}
+async function pull(silent) {
+  if (!SYNC.on || !SYNC.token || SYNC.busy || SYNC.tmp) return;
+  if (SYNC.dirty && silent) return;
+  try {
+    const r = await api('GET', '/api/state');
+    if (!S) { adopt(r); return; }
+    if (SYNC.dirty) { if (r._rev !== SYNC.rev) showConflict(); return; }
+    if (r._rev !== SYNC.rev) applyServer(r);
+    if (SYNC.state !== 'ok') setStatus('ok');
+  } catch (e) {
+    if (e.status === 0) { setStatus('offline'); if (!S) showLogin('No hay conexión con el servidor. Intenta de nuevo.'); }
+  }
+}
+function adopt(r) {
+  S = normalize(r); setRev(r._rev); setDirty(false); saveLocal();
+  hideLogin(); render(); setStatus('ok'); startTimers();
+  setTimeout(checkSupport, 600);   // CAMBIO v9
+}
+function startTimers() {
+  if (SYNC.timer) return;
+  SYNC.timer = setInterval(() => {
+    if (!SYNC.token || document.hidden) return;
+    if (SYNC.dirty) { if (!SYNC.blocked && SYNC.state === 'offline') push(); return; }
+    if (Date.now() < SYNC.fastUntil || ++SYNC.n % 6 === 0) pull(true);   // cada 8 s mientras esperas una firma; si no, cada ~48 s
+  }, 8000);
+}
+function showConflict() {
+  SYNC.blocked = true; setStatus('conflict');
+  openModal(`<div class="form"><div class="m-head"><h2>Hay cambios más nuevos</h2></div>
+    <p class="r-sub" style="margin:4px 0 12px">Otro dispositivo guardó cambios antes que tú. Si usas lo del servidor, se pierde lo que cambiaste aquí desde la última vez que se sincronizó. Si quieres, descarga tu copia primero.</p>
+    <div class="m-foot"><button type="button" class="btn" data-action="srv-copy">Descargar mi copia</button><span class="grow"></span><button type="button" class="btn primary" data-action="srv-take">Usar lo del servidor</button></div></div>`);
+}
+function downloadJSON(obj, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+/* ---- entrar y salir ---- */
+function showLogin(msg) {
+  document.body.classList.add('locked'); const l = $('#login'); l.hidden = false;
+  $('#f-login').hidden = false; $('#f-newpass').hidden = true; $('#f-newpass').reset(); SYNC.tmp = null;
+  $('#f-code').hidden = true; $('#f-code').reset(); $('#f-code .login-msg').textContent = ''; SYNC.reto = null;
+  $('#login-msg').textContent = msg || ''; setTimeout(() => { const e = l.querySelector('input'); if (e) e.focus(); }, 30);
+}
+function hideLogin() { document.body.classList.remove('locked'); $('#login').hidden = true; }
+function doLogout(msg, wipe) {
+  SYNC.token = ''; lsSet(K_TOKEN, null); clearTimeout(SYNC.t);
+  if (wipe) { lsSet(K_REV, null); lsSet(K_DIRTY, null); lsSet(K_USER, null); lsSet(K_UNAME, null); lsSet(LS_KEY, null); SYNC.me = null; SYNC.dirty = false; S = null; }
+  setStatus('idle'); const d = $('#dlg'); if (d.open) d.close();
+  $$('.bn').forEach(el => { el.textContent = 'Checo'; }); $('#toast').classList.remove('show');   // la pantalla de entrada no muestra datos de la cuenta anterior
+  showLogin(msg);
+}
+async function submitLogin(f) {   // DEMO: acceso de prueba, se revisa aquí mismo y no viaja a ningún lado
+  if (f.email.value.trim().toLowerCase() !== 'demo' || f.password.value !== 'demo1234') { $('#login-msg').textContent = 'Usa el acceso de prueba: demo / demo1234'; return; }
+  lsSet('checorec.demo.in', '1'); S = demoState(); hideLogin(); render(); save(); window.scrollTo(0, 0);
+}
+async function submitCode(f) {   // CAMBIO v9: segundo paso
+  const btn = f.querySelector('button[type=submit]'), msg = f.querySelector('.login-msg'), reto = SYNC.reto;
+  if (!reto) { showLogin(); return; }
+  msg.textContent = ''; btn.disabled = true;
+  try {
+    const r = await api('POST', '/api/login/codigo', { challenge: reto.id, code: f.code.value });
+    SYNC.reto = null; f.reset(); SYNC.token = r.token; f.hidden = true;
+    if (r.user.mustChange) { askNewPass(r, reto.pass); return; }
+    enter(r); await afterLogin();
+  } catch (e) { if (e.data && e.data.code === 'reto_vencido') showLogin(e.message); else { msg.textContent = e.message; f.code.value = ''; } } finally { btn.disabled = false; }
+}
+/* CAMBIO v7: su cuenta (correo y contraseña) */
+function enter(r) {
+  lsSet(K_TOKEN, r.token);
+  const prev = lsGet(K_USER); setMe(r.user || {});
+  if (prev && prev !== SYNC.user) { lsSet(K_REV, null); lsSet(K_DIRTY, null); lsSet(LS_KEY, null); SYNC.dirty = false; }   // otra cuenta: no mezclar copias
+}
+function askNewPass(r, current) {
+  SYNC.tmp = { r, current };   // solo en memoria: si cierra la página, vuelve a entrar con la provisional
+  const f = $('#f-newpass'); $('#f-login').hidden = true; f.hidden = false; f.email.value = r.user.email; f.password.focus();
+}
+async function savePass(f, current) {   // valida, cambia la contraseña y devuelve true si quedó
+  const btn = f.querySelector('button[type=submit]'), msg = f.querySelector('.login-msg');
+  msg.textContent = '';
+  if (f.password.value !== f.password2.value) { msg.textContent = 'Las dos contraseñas nuevas no son iguales.'; return false; }
+  btn.disabled = true;
+  try { await api('PUT', '/api/me/password', { current_password: current, password: f.password.value, password_confirmation: f.password2.value }); return true; }
+  catch (e) { msg.textContent = e.message; return false; } finally { btn.disabled = false; }
+}
+async function submitNewPass(f) {
+  const t = SYNC.tmp; if (!t || !(await savePass(f, t.current))) return;
+  SYNC.tmp = null; enter(t.r); f.reset();
+  try { await afterLogin(); toast('Listo, tu contraseña quedó guardada'); } catch (e) { showLogin(e.message); }
+}
+function openPass() {
+  openModal(`<form id="f-pass" class="form"><div class="m-head"><h2>Cambiar contraseña</h2>${closeBtn}</div>
+    <input type="email" value="${esc(SYNC.user)}" autocomplete="username" hidden>
+    <div class="fields">
+      <label class="f span2">Contraseña actual<input name="current" type="password" required autocomplete="current-password" autofocus></label>
+      <label class="f span2">Contraseña nueva<input name="password" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>
+      <label class="f span2">Repite la nueva<input name="password2" type="password" required minlength="10" maxlength="72" autocomplete="new-password"></label>
+      <label class="check span2"><input type="checkbox" data-showpass> Mostrar contraseñas</label>
+      <p class="hint-line span2">Mínimo 10 caracteres. Se cerrará la sesión en tus otros dispositivos.</p>
+      <p class="login-msg span2" role="alert"></p>
+    </div>
+    <div class="m-foot"><span class="grow"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div></form>`);
+}
+function openEmail() {
+  openModal(`<form id="f-email" class="form"><div class="m-head"><h2>Usuario y correo</h2>${closeBtn}</div>
+    <div class="fields">
+      <label class="f span2">Usuario (opcional)<input name="username" value="${esc(SYNC.uname)}" minlength="3" maxlength="30" placeholder="Ej. checo.films" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label class="f span2">Correo<input name="email" type="email" required maxlength="255" value="${esc(SYNC.user)}" autocomplete="email" inputmode="email"></label>
+      <label class="f span2">Tu contraseña<input name="current" type="password" required autocomplete="current-password"></label>
+      <p class="hint-line span2">Podrás entrar con cualquiera de los dos. Revisa bien el correo.</p>
+      <p class="login-msg span2" role="alert"></p>
+    </div>
+    <div class="m-foot"><span class="grow"></span><button type="button" class="btn ghost" data-action="close">Cancelar</button><button class="btn primary" type="submit">Guardar</button></div></form>`);
+}
+async function submitEmail(f) {
+  const btn = f.querySelector('button[type=submit]'), msg = f.querySelector('.login-msg');
+  msg.textContent = ''; btn.disabled = true;
+  try {
+    const u = await api('PUT', '/api/me', { email: f.email.value.trim(), username: f.username.value.trim(), current_password: f.current.value });
+    setMe(u); closeModal(); toast('Datos guardados');
+  } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+}
+async function afterLogin() {
+  if (lsGet(K_DIRTY) === '1' && load()) {   // la sesión venció con cambios sin subir: se conservan y se suben
+    SYNC.dirty = true; SYNC.rev = +lsGet(K_REV) || 0; S = load(); hideLogin(); render(); startTimers(); setStatus('saving'); push(); return;
+  }
+  const srv = await api('GET', '/api/state');
+  let local = null; try { local = normalize(JSON.parse(lsGet(LOCAL_KEY) || 'null')); } catch (e) { /* sin datos locales */ }
+  const cnt = st => st.contracts.length + st.videos.length + st.expenses.length + st.quotes.length;
+  adopt(srv);
+  if (local && !local.demo && cnt(local) > 0 && !lsGet(K_ASKED)) {
+    SYNC.pending = local;
+    const l = `${local.contracts.length} contratos, ${local.videos.length} videos y ${local.expenses.length} gastos`;
+    if (!cnt(normalize(srv))) openModal(`<div class="form"><div class="m-head"><h2>Datos de este navegador</h2></div>
+      <p class="r-sub" style="margin:4px 0 12px">Encontré tus datos de antes (${l}). ¿Los subimos al servidor?</p>
+      <div class="m-foot"><button type="button" class="btn ghost" data-action="srv-skip">Empezar de cero</button><span class="grow"></span><button type="button" class="btn primary" data-action="srv-up">Subir al servidor</button></div></div>`);
+    else openModal(`<div class="form"><div class="m-head"><h2>Datos de este navegador</h2></div>
+      <p class="r-sub" style="margin:4px 0 12px">Este navegador tiene datos de antes (${l}) y el servidor ya tiene los suyos. Lo normal es usar los del servidor: te descargo una copia de lo de este navegador por si acaso.</p>
+      <div class="m-foot"><button type="button" class="btn ghost danger" data-action="srv-force">Reemplazar el servidor con esto</button><span class="grow"></span><button type="button" class="btn primary" data-action="srv-skip" data-keep="1">Usar lo del servidor</button></div></div>`);
+  }
+}
+async function bootServer() {
+  SYNC.token = lsGet(K_TOKEN) || ''; SYNC.rev = +lsGet(K_REV) || 0; SYNC.dirty = lsGet(K_DIRTY) === '1'; SYNC.user = lsGet(K_USER) || ''; SYNC.uname = lsGet(K_UNAME) || '';
+  if (!SYNC.token) { showLogin(); return; }
+  const cache = load();
+  if (cache) { S = cache; hideLogin(); render(); setStatus(SYNC.dirty ? 'saving' : 'idle'); startTimers(); }
+  await pull(false);
+  if (SYNC.dirty && !SYNC.blocked) push();
+  if (SYNC.token && S) api('GET', '/api/me').then(u => { setMe(u); checkSupport(); }).catch(() => { /* sin conexión: queda lo último que se supo */ });
+}
+document.addEventListener('submit', async e => {
+  const f = e.target;
+  if (f.id === 'f-login') { e.preventDefault(); submitLogin(f); }
+  else if (f.id === 'f-code') { e.preventDefault(); submitCode(f); }
+  else if (f.id.startsWith('f-tfa')) { e.preventDefault(); submitTfa(f); }
+  else if (f.id === 'f-newpass') { e.preventDefault(); submitNewPass(f); }
+  else if (f.id === 'f-email') { e.preventDefault(); submitEmail(f); }
+  else if (f.id === 'f-pass') { e.preventDefault(); if (await savePass(f, f.current.value)) { closeModal(); toast('Contraseña cambiada'); } }
+});
+document.addEventListener('change', e => {
+  if (!e.target.matches('[data-showpass]')) return;
+  e.target.form.querySelectorAll('input[name^=password],input[name=current]').forEach(i => { i.type = e.target.checked ? 'text' : 'password'; });
+});
+window.addEventListener('online', () => { if (SYNC.on && SYNC.token) { if (SYNC.dirty) { SYNC.blocked = false; push(); } else pull(true); } });
+window.addEventListener('offline', () => { if (SYNC.on && SYNC.token) setStatus('offline'); });
+window.addEventListener('beforeunload', e => { if (SYNC.on && SYNC.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+Object.assign(A, {
+  'code-back': () => showLogin(),
+  'tfa-on': () => openTfa(true), 'tfa-off': () => openTfa(false),
+  'tfa-copy': async () => { try { await navigator.clipboard.writeText($('#tfa-codes').textContent); toast('Copiados'); } catch (e) { toast('Selecciónalos y cópialos a mano'); } },
+  'photo-del': () => { S.settings.photo = ''; commit(); toast('Foto quitada'); },
+  'acc-email': () => openEmail(),
+  'acc-pass': () => openPass(),
+  'srv-push': async () => { SYNC.blocked = false; if (!SYNC.dirty) { toast('Todo está guardado'); return; } await push(); if (!SYNC.dirty) toast('Guardado en el servidor'); },
+  'srv-pull': () => { if (SYNC.dirty) { showConflict(); return; } pull(false).then(() => toast('Al día con el servidor')); },
+  'srv-take': async () => {
+    closeModal(); setDirty(false); SYNC.blocked = false;
+    try { applyServer(await api('GET', '/api/state'), true); setStatus('ok'); toast('Listo: usas lo del servidor'); } catch (e) { toast(e.message); }
+  },
+  'srv-copy': () => { downloadJSON(S, `checo-rec-mi-copia-${todayStr()}.json`); toast('Copia descargada'); },
+  'srv-skip': el => {
+    if (el.dataset.keep && SYNC.pending) downloadJSON(SYNC.pending, `checo-rec-datos-de-este-navegador-${todayStr()}.json`);
+    lsSet(K_ASKED, '1'); SYNC.pending = null; closeModal();
+  },
+  'srv-up': async () => {
+    const l = SYNC.pending; if (!l) return;
+    try { applyServer(await api('POST', '/api/import', { ...l, demo: false }), true); lsSet(K_ASKED, '1'); SYNC.pending = null; closeModal(); toast('Tus datos ya están en el servidor'); } catch (e) { toast(e.message); }
+  },
+  'srv-force': async () => {
+    const l = SYNC.pending; if (!l) return;
+    downloadJSON(S, `checo-rec-datos-del-servidor-${todayStr()}.json`);
+    try { applyServer(await api('POST', '/api/import?force=1', { ...l, demo: false }), true); lsSet(K_ASKED, '1'); SYNC.pending = null; closeModal(); toast('El servidor ahora tiene los datos de este navegador'); } catch (e) { toast(e.message); }
+  },
+  logout: async () => {
+    if (SYNC.dirty) { SYNC.blocked = false; await push(); }
+    if (SYNC.dirty) {
+      openModal(`<div class="form"><div class="m-head"><h2>Hay cambios sin subir</h2></div><p class="r-sub" style="margin:4px 0 12px">Si sales ahora, se pierden. Revisa tu conexión y vuelve a intentar, o sal igual.</p>
+        <div class="m-foot"><button type="button" class="btn ghost" data-action="close">Cancelar</button><span class="grow"></span><button type="button" class="btn danger" data-action="logout-force">Salir igual</button></div></div>`);
+      return;
+    }
+    A['logout-force']();
+  },
+  'logout-force': async () => { try { await api('POST', '/api/logout'); } catch (e) { /* si no hay conexión, igual se sale de este navegador */ } doLogout('', true); },
+  'send-link': async el => {
+    const id = el.dataset.id, c = cOf(id); if (!c || c.sign) return;
+    toast('Preparando el link…');
+    SYNC.blocked = false;
+    if (!(await flush())) { toast('No se pudo guardar en el servidor. Revisa la conexión y vuelve a intentar.'); return; }
+    try {
+      const r = await api('POST', `/api/contracts/${encodeURIComponent(id)}/sign-link`);
+      const d = new Date(r.expiresAt), hasta = isNaN(d) ? '' : ` y vale hasta el ${fmtDMY(ds(d))}`;
+      UI.linkFor = id; SYNC.fastUntil = Date.now() + 10 * 60e3;
+      openMsg('Link de firma', `Hola ${c.client}, te envío el contrato «${c.title || 'de videos'}» para que lo leas y lo firmes desde tu celular:\n${r.url}\nEl link sirve una sola vez${hasta}.`, c.phone, id);
+      toast('Link creado. Cuando el cliente firme, te aviso aquí.');
+    } catch (e) { toast(e.message); }
+  }
+});
+
 /* ---------- arranque ---------- */
 function start(d) {
+  // DEMO: borra lo que una versión conectada haya dejado en esta dirección (sesión y copia de datos oficiales)
+  ['checorec.token', 'checorec.srv', 'checorec.rev', 'checorec.dirty', 'checorec.user', 'checorec.uname'].forEach(k => lsSet(k, null));
+  buildNav(); S = lsGet('checorec.demo.in') ? load() : null;
+  if (S) render(); else showLogin();
+  return;
+  if (SYNC.on) { buildNav(); bootServer(); return; }   // CAMBIO v6: con servidor, primero el login
   S = load() || normalize(d && d.S) || demoState();
   buildNav(); render(); save();
 }
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ S }));
 if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
 else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { /* sin modo sin conexión */ });
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => { /* sin modo sin conexión */ });
 })();

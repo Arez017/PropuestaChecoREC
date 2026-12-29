@@ -36,6 +36,7 @@ $doc = ContractTemplate::build($contract->toArray() + ['terms' => $contract->ter
 ```
 - En `p`, cada renglón es un párrafo: sepáralos con `\n` al mostrarlos (`<p>` por renglón).
 - Si el contrato tiene `doc_html` (Checo lo editó a mano), ese texto manda; se limpia con una lista de etiquetas permitidas.
+- **Datos de Checo automáticos (v5.2):** en el texto editado, su nombre, C.I., domicilio y ciudad van como `<span data-me="name|ci|address|city">…</span>`. El servidor debe permitir ese `span` con ese único atributo y, al mostrar o firmar, reemplazarlo por el texto actual de los ajustes (en la firma, como texto plano, sin el `span`). Así, si Checo cambia sus datos en Ajustes, los contratos sin firmar se actualizan solos y los firmados no cambian.
 
 ### Al firmar
 1. Armar el `doc` (o usar el `doc_html` limpio) **en el servidor**, nunca confiar en el que manda el navegador.
